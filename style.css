@@ -216,3 +216,33 @@ h1, h2, #big, .drawer h2, #chart h2 { font-family: var(--fh); letter-spacing: 0;
 /* the big moments of a raid: black bars slide in and everything but the fight steps aside */
 #cine { position: fixed; inset: 0; pointer-events: none; overflow: hidden; } #cine i { position: absolute; left: 0; right: 0; height: 11%; background: #06040e; transition: transform .28s ease-out; } #cine i:first-child { top: 0; transform: translateY(-101%); } #cine i:last-child { bottom: 0; transform: translateY(101%); } .cine #cine i { transform: none; } #ui > * { transition: opacity .25s; } .cine #ui > *:not(#big):not(#toasts) { opacity: 0 !important; }
 .cine #big { top: 13%; }
+
+/* ---------- sideways, on a phone or a computer: everything sits where thumbs rest, in the corners, and the middle is left to the sea ---------- */
+@media (min-aspect-ratio: 6/5) {
+  :root { --wheel: clamp(140px, 47vh, 250px); --bw: clamp(92px, 12.5vw, 132px); --fh_: clamp(56px, 17vh, 84px); --eb: calc(8px + max(0px, var(--b) - 10px)); --tl: 244px; --tr: 88px; --el: calc(8px + var(--l)); --er: calc(8px + var(--r)); }
+  #ui #left { width: 236px; grid-template-columns: repeat(4, 1fr); } #left > * { grid-column: auto; } #left > #purse { grid-column: 1 / 3; grid-row: 1; } #left > #quests { grid-column: 3 / 5; grid-row: 1; } #left > #crewB { grid-column: 1; grid-row: 2; } #left > #bagB { grid-column: 2; grid-row: 2; } #left > #flood { grid-column: 3 / 5; grid-row: 2; }
+  #course, #foe { transform: none; left: calc(var(--el) + var(--tl)); right: calc(var(--er) + var(--tr)); width: auto; max-width: 250px; margin: 0 auto; } #foe { top: calc(54px + var(--t)); }
+  #ui #toasts { top: calc(134px + var(--t)); transform: none; left: calc(var(--el) + var(--tl)); right: calc(var(--er) + var(--tr)); width: auto; max-width: 420px; margin: 0 auto; z-index: 2; } #ui #left > #crewB, #ui #left > #bagB { align-self: start; } #ui #foe[hidden] ~ #toasts, body.walking #ui #toasts, body.placing #ui #toasts { top: calc(56px + var(--t)); }
+  /* the wheel under your left thumb */
+  #wheel { left: var(--el); bottom: var(--eb); transform: none; }
+  #leave, #sails { left: calc(var(--el) + var(--wheel) + 8px); transform: none; } #leave { bottom: var(--eb); width: 104px; min-height: 42px; height: 42px; } #sails { bottom: calc(var(--eb) + 50px); flex-direction: column; gap: 1px; align-items: flex-start; }
+  /* guns, sails and the one big button under your right */
+  .hb, .hb.small, #sailDn, #sailUp { width: var(--bw); height: 46px; font-size: 15px; } .hb.fire { height: var(--fh_); } #sailDn, #sailUp { line-height: 1; padding: 0; } #sailDn br, #sailUp br { display: none; }
+  #fireR { right: var(--er); bottom: var(--eb); } #fireL { left: auto; right: calc(var(--er) + var(--bw) + 6px); bottom: var(--eb); }
+  #sailUp { right: var(--er); bottom: calc(var(--eb) + var(--fh_) + 6px); } #sailDn { left: auto; right: calc(var(--er) + var(--bw) + 6px); bottom: calc(var(--eb) + var(--fh_) + 6px); }
+  #shot { left: auto; right: calc(var(--er) + 2 * var(--bw) + 12px); bottom: var(--eb); height: var(--fh_); } #acts { right: calc(var(--er) + 2 * var(--bw) + 12px); bottom: calc(var(--eb) + var(--fh_) + 6px); gap: 4px; } #acts .ab { height: 40px; }
+  #act, body.walking #act { left: auto; right: var(--er); transform: none; bottom: calc(var(--eb) + var(--fh_) + 58px); width: calc(2 * var(--bw) + 6px); min-width: 0; min-height: 50px; padding: 0 8px; font-size: 19px; line-height: 1.05; } body.walking #act { bottom: calc(var(--eb) + 6px); min-height: 60px; } #act:active { transform: translateY(2px); }
+  #hint { bottom: var(--eb); max-width: min(32vw, 380px); font-size: 15px; padding: 7px 12px 8px; } #big { top: 30%; font-size: 44px; }
+  /* sheets open at the side, so the ship stays in view */
+  .drawer, .drawer.small { left: auto; right: 0; top: 0; bottom: 0; width: min(64vw, 560px); max-height: none; padding: 14px var(--r) calc(6px + var(--b)) 0; } .drawer::before { left: -2px; right: auto; top: 0; bottom: 0; width: 6px; height: auto; background: linear-gradient(90deg, #1c0f0a, #c89a5a 45%, #8a6234 70%, #1c0f0a); } #coveBody, #menuBody { flex: 1; align-content: start; } .drawer h2 { font-size: 34px; }
+  /* the chart fills the height, with the place you picked beside it */
+  #chart { display: grid; grid-template-columns: auto minmax(200px, 270px); grid-template-rows: auto 1fr; justify-content: center; align-items: start; column-gap: 18px; row-gap: 0; padding: calc(6px + var(--t)) var(--er) calc(6px + var(--b)) var(--el); } #chart header { grid-column: 1 / 3; max-width: none; } #pick { align-self: start; margin-top: 6px; max-height: calc(100dvh - 90px); overflow-y: auto; }
+}
+
+/* a big screen: the same corners, everything a size larger */
+@media (min-aspect-ratio: 6/5) and (min-height: 680px) and (min-width: 1000px) { :root { --bw: 140px; --tl: 318px; --tr: 114px; } #left, #right { zoom: 1.3; } #course, #foe { max-width: 320px; } #ui #cName, #foe b { font-size: 19px; } #ui #cInfo { font-size: 15px !important; } #foe { top: calc(66px + var(--t)); } #ui #toasts { top: calc(150px + var(--t)); } .hb, .hb.small, #sailDn, #sailUp, #leave { font-size: 18px; height: 50px; } .hb.fire b { font-size: 23px; } #shot b { font-size: 17px; } .hb.fire small, #shot small { font-size: 15px; } #acts .ab { height: 46px; } #leave { width: 130px; height: 48px; } #sails { font-size: 18px; bottom: calc(var(--eb) + 58px); } #sails i { font-size: 17px; } #sailUp, #sailDn { bottom: calc(var(--eb) + var(--fh_) + 6px); } #act { bottom: calc(var(--eb) + var(--fh_) + 64px); font-size: 23px; } #hint { font-size: 19px; } #big { font-size: 64px; } }
+
+/* a mouse and a keyboard: pointers that show what can be pressed, and the key for each thing on its corner */
+@media (hover: hover) and (pointer: fine) { #wheel:active { cursor: grabbing; } .hb, #act, #leave, .brass, .x, .slot, .tabs button, #left button, #gear, #course button, #right #map { cursor: pointer; } .hb:hover, #act:hover, #leave:hover, .brass:hover:not(:disabled), .x:hover, .slot:hover, .tabs button:hover, #buildbar button:hover, #left button:hover, #gear:hover, #right #map:hover { filter: brightness(1.14); } #coveBody, #menuBody { scrollbar-color: #a8743e #1c0f0a; } }
+body.keyed [data-key]::before { content: attr(data-key); position: absolute; left: -5px; top: -7px; z-index: 1; min-width: 17px; height: 17px; padding: 0 4px; font: 13px/17px var(--f); text-align: center; letter-spacing: 0; color: #1c0f0a; background: #f4e4bc; box-shadow: 0 0 0 1px #1c0f0a, 0 2px 0 #8a6234; text-shadow: none; pointer-events: none; } body.keyed #left [data-key] { position: relative; } body.keyed #act[data-key]::before { left: 4px; top: -9px; }
+body.keyed .hb.fire[data-key]::before { left: 4px; top: 4px; }
