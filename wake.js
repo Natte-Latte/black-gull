@@ -20,15 +20,21 @@ const WAKE = {
   // cx, cy: the middle of her waterline on screen. ppm: pixels to a metre. sy: how much depth is squashed. a: where the bow points, 0 is up. k: how big the foam's pattern is, in metres
   paint(ctx, o) {
     const { g, cx, cy, ppm, sy, a, k, T, W, H } = o, go = clamp(o.go, 0, 1.4), tg = clamp(Math.max(go, o.tgo ?? go), 0, 1.4), L = g.L, tail = o.tail ?? .9, t = this.lay(g, go, k, o.wide || 1.13, tail, tg), si = Math.sin(a), co = Math.cos(a), aft = L * (.5 + tail * clamp(tg * 1.5, 0, 1)) + 1, bend = o.bend || 0;
-    // the trail: where she has been, as an offset to one side of her keel line at each distance aft, so a turn leaves a curved track behind her
-    const off = o.path && o.path.length > 2 ? this.track(o.path, t, L, a, ppm, sy) : null; let oMax = 0; if (off) for (let i = 0; i < t.N; i++) oMax = Math.max(oMax, Math.abs(off[i]));
-    const side = t.out[Math.min(t.N - 1, Math.floor((aft + L / 2 + 3) * 4))] + .5 + Math.abs(bend) * (aft - L / 2 + 1) ** 2 + oMax;
+    // the trail: the line her stern has sailed, so a turn of any size leaves a curved track behind her. Behind her stern each pixel is measured against that line instead of her keel
+    const Q = o.path && o.path.length > 1 ? this.trailPath(o.path, L, a, ppm, sy, aft - L + 3) : null;
+    const side = t.out[Math.min(t.N - 1, Math.floor((aft + L / 2 + 3) * 4))] + .5 + Math.abs(bend) * (aft - L / 2 + 1) ** 2;
     let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const [x, z] of [[-side, L / 2 + 2], [side, L / 2 + 2], [-side, -aft], [side, -aft]]) { const X = cx + (x * co + z * si) * ppm, Y = cy + (x * si - z * co) * ppm * sy; x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y); }
+    if (Q) { const r = t.out[t.N - 1] + 1; for (let q = 0; q < Q.n; q++) { const X = cx + Q.P[q * 2] * ppm, Y = cy + Q.P[q * 2 + 1] * ppm * sy; x0 = Math.min(x0, X - r * ppm); x1 = Math.max(x1, X + r * ppm); y0 = Math.min(y0, Y - r * ppm * sy); y1 = Math.max(y1, Y + r * ppm * sy); } }
     x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(0, Math.floor(y0)); x1 = Math.min(W, Math.ceil(x1)); y1 = Math.min(H, Math.ceil(y1)); const w = x1 - x0, h = y1 - y0; if (w < 2 || h < 2) return;
     const id = o.id || 'a', b = this.bufs[id] || (this.bufs[id] = { cv: document.createElement('canvas') }); if (b.w !== w || b.h !== h) { b.cv.width = b.w = w; b.cv.height = b.h = h; b.g = b.cv.getContext('2d'); b.im = b.g.createImageData(w, h); b.px = new Uint32Array(b.im.data.buffer); }
     const px = b.px, f1 = 6 / k, f2 = 14 / k, D = o.dist || 0, rot = o.rot ?? null, cr = Math.cos(rot || 0), sr = Math.sin(rot || 0), PX0 = o.wx || 0, PY0 = o.wy || 0, ip = 1 / ppm, iq = 1 / (ppm * sy), bump = 1 + (o.dip || 0) * .35, { ramp, dots } = this, top = ramp.length - 1, still = clamp(1 - go * 2.8, 0, 1), dark = 0x4c3c1c0a;
-    for (let j = 0; j < h; j++) { const dy = (y0 + j + .5 - cy) * iq; let n = j * w; for (let i = 0; i < w; i++, n++) { const dx = (x0 + i + .5 - cx) * ip, z = dx * si - dy * co; let x = dx * co + dy * si; const u = L / 2 - z, m = Math.floor((u + 3) * 4); if (m < 0 || m >= t.N) { px[n] = 0; continue; }
-      if (off && u > L - .5) x -= off[m]; else if (bend && u > L) x += bend * (u - L) * (u - L); const ax = x < 0 ? -x : x, hw = t.h[m]; if (ax > t.out[m] || u < L - .5 && ax < hw * .7 - .4) { px[n] = 0; continue; }
+    const GW = (w >> 2) + 2, GH = (h >> 2) + 2; let GS = null, GX = null; if (Q) { GS = this.gS && this.gS.length >= GW * GH ? this.gS : (this.gS = new Float32Array(GW * GH * 2)); GX = this.gX && this.gX.length >= GW * GH ? this.gX : (this.gX = new Float32Array(GW * GH * 2));
+      for (let b2 = 0; b2 < GH; b2++) for (let a2 = 0; a2 < GW; a2++) { const r = this.near(Q, (x0 + a2 * 4 + .5 - cx) * ip, (y0 + b2 * 4 + .5 - cy) * iq); GS[b2 * GW + a2] = r[0]; GX[b2 * GW + a2] = r[1]; } }
+    const ssb = v => (v = v < 0 ? 0 : v > 1 ? 1 : v, v * v * (3 - 2 * v));
+    for (let j = 0; j < h; j++) { const dy = (y0 + j + .5 - cy) * iq; let n = j * w; for (let i = 0; i < w; i++, n++) { const dx = (x0 + i + .5 - cx) * ip, z = dx * si - dy * co; let x = dx * co + dy * si, u = L / 2 - z;
+      if (GS && u > L) { const ga = i >> 2, gb = j >> 2, fu = (i & 3) * .25, fv = (j & 3) * .25, k0 = gb * GW + ga, sv = (GS[k0] * (1 - fu) + GS[k0 + 1] * fu) * (1 - fv) + (GS[k0 + GW] * (1 - fu) + GS[k0 + GW + 1] * fu) * fv, xv = (GX[k0] * (1 - fu) + GX[k0 + 1] * fu) * (1 - fv) + (GX[k0 + GW] * (1 - fu) + GX[k0 + GW + 1] * fu) * fv, bl = ssb((u - L) / (L * .35 + 2)); u += (L + sv - u) * bl; x += (xv - x) * bl; }
+      const m = Math.floor((u + 3) * 4); if (m < 0 || m >= t.N) { px[n] = 0; continue; }
+      if (!GS && bend && u > L) x += bend * (u - L) * (u - L); const ax = x < 0 ? -x : x, hw = t.h[m]; if (ax > t.out[m] || u < L - .5 && ax < hw * .7 - .4) { px[n] = 0; continue; }
       // the pattern lies on the water and runs right across, under her and out the other side, so left and right are never copies of each other. Each layer is laid at a slant, so no line in it ever lies square to the ship
       let px_ = x, zz = z + D; if (rot !== null) { const sxp = x0 + i + .5 - cx, syp = y0 + j + .5 - cy; px_ = PX0 + (sxp * cr - syp * sr) * ip; zz = PY0 + (sxp * sr + syp * cr) * ip; } // the foam's grain belongs to the water, so it stays put as she turns
       const n0 = NZ[(((px_ + zz * .35) * f1 * .33 + 40) & 255) + (((zz * .2 - px_ * .13) * f1 + T * .5) & 255) * 256] / 255, d = Math.max(0, ax - hw), dH = Math.max(0, ax - t.H[m]), r = dH / t.wd[m] + (n0 - .5) * .8, A = t.A[m] * bump, e = Math.abs(dH - t.dc[m] + (n0 - .5) * .7 * k) / (t.aw[m] * 1.7);
@@ -39,16 +45,15 @@ const WAKE = {
       const edge = Math.min(1, (t.out[m] - ax) / (.8 * k)), q = v * edge * (.24 + lace * .6 + n2 * .56), c = Math.min(top, Math.round(q * top + dots[(j + y0 & 3) << 2 | i + x0 & 3] * .8)); px[n] = c > 0 ? ramp[c] : u > 0 && u < L && d < .22 * k ? dark : 0; } }
     b.g.putImageData(b.im, 0, 0); ctx.drawImage(b.cv, x0, y0);
   },
-  // her path, as screen offsets from where she is now, turned into a sideways offset at each distance aft. It starts at her stern and eases in, so the trail joins her wake with no step
-  track(path, t, L, a, ppm, sy) { const off = this.offB || (this.offB = new Float32Array(4096)), si = Math.sin(a), co = Math.cos(a), us = [], xs = []; let last = L * .5;
-    for (const [ox, oy] of path) { const dx = ox / ppm, dy = oy / (ppm * sy), z = dx * si - dy * co, x = dx * co + dy * si, u = L / 2 - z; if (u <= last + .05) continue; last = u; us.push(u); xs.push(x); }
-    off.fill(0, 0, t.N); if (us.length < 2) return null; let q = 0; const ss = v => (v = clamp(v, 0, 1), v * v * (3 - 2 * v));
-    for (let i = 0; i < t.N; i++) { const u = i / 4 - 3; if (u < L - .5) continue; while (q < us.length - 2 && us[q + 1] < u) q++; let v; if (u <= us[0]) v = xs[0] * (u - L * .5) / Math.max(.1, us[0] - L * .5); else if (u >= us[us.length - 1]) { const n = us.length - 1, s = (xs[n] - xs[n - 1]) / Math.max(.1, us[n] - us[n - 1]); v = xs[n] + clamp(s, -1, 1) * (u - us[n]); } else { const f = (u - us[q]) / Math.max(.01, us[q + 1] - us[q]); v = xs[q] + (xs[q + 1] - xs[q]) * f; }
-      off[i] = v * ss((u - L + .5) / (L * .45 + 2)); }
-    return off; },
+  // the line her stern has sailed, in metres from her middle as the picture lies: her stern now, then where it was a moment ago, and so on back
+  trailPath(path, L, a, ppm, sy, len) { const P = this.qP || (this.qP = new Float64Array(400)), S = this.qS || (this.qS = new Float64Array(200)), ip = 1 / ppm, iq = 1 / (ppm * sy); let n = 0, px = -Math.sin(a) * L / 2, py = Math.cos(a) * L / 2, s = 0; P[0] = px; P[1] = py; S[0] = 0; n = 1;
+    for (const [ox, oy, ai] of path) { const x = ox * ip - Math.sin(ai) * L / 2, y = oy * iq + Math.cos(ai) * L / 2, d = Math.hypot(x - px, y - py); if (d < .35) continue; s += d; P[n * 2] = x; P[n * 2 + 1] = y; S[n] = s; px = x; py = y; n++; if (s > len || n >= 199) break; }
+    return n > 1 ? { P, S, n } : null; },
+  // the nearest place on that line to a point: how far along it, and how far to one side (the sign says which side)
+  near(Q, x, y) { const { P, S, n } = Q; let best = 1e18, bs = 0, bx = 0; for (let k = 0; k < n - 1; k++) { const ax = P[k * 2], ay = P[k * 2 + 1], ex = P[k * 2 + 2] - ax, ey = P[k * 2 + 3] - ay, l2 = ex * ex + ey * ey; let f = ((x - ax) * ex + (y - ay) * ey) / l2; if (f < 0) f = 0; else if (f > 1 && k < n - 2) f = 1; const qx = x - ax - ex * f, qy = y - ay - ey * f, d = qx * qx + qy * qy; if (d < best) { best = d; const l = Math.sqrt(l2); bs = S[k] + f * l; bx = ex * qy - ey * qx < 0 ? -Math.sqrt(d) : Math.sqrt(d); } } return [bs, -bx]; },
   // where she has been lately, in world terms, and how hard she was going: the trail keeps its foam a while after she slows or stops
   remember(s, T, step) { const P = s.wkP || (s.wkP = []), dt = clamp(T - (s.wkPT ?? T), 0, .2); s.wkPT = T; const go = s.docked ? 0 : clamp(Math.max(0, s.u) / s.d.speed, 0, 1.4); s.wkGo = go > (s.wkGo || 0) ? lerp(s.wkGo || 0, go, Math.min(1, dt * 3)) : lerp(s.wkGo || 0, go, Math.min(1, dt * .22));
-    if (s.docked) { P.length = 0; return; } const h = P[0]; if (!h || Math.hypot(h[0] - s.x, h[1] - s.y) > step) { P.unshift([s.x, s.y, T]); if (P.length > 160) P.pop(); } while (P.length && T - P[P.length - 1][2] > 40) P.pop(); },
+    if (s.docked) { P.length = 0; return; } const h = P[0]; if (!h || Math.hypot(h[0] - s.x, h[1] - s.y) > step) { P.unshift([s.x, s.y, T, s.h]); if (P.length > 160) P.pop(); } while (P.length && T - P[P.length - 1][2] > 40) P.pop(); },
   // how far the water has slid past her, in metres, so the foam stays where it was left while she sails on
   run(s, T, pps) { const dt = clamp(T - (s.wkT ?? T), 0, .1); s.wkT = T; return s.wkD = ((s.wkD || 0) + pps * dt) % 100000; }
 };
