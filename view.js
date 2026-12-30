@@ -216,13 +216,13 @@ class View {
   bar(px, py, f, col) { const g = this.g, w = 12, x = Math.round(px - w / 2), y = Math.round(py); g.fillStyle = '#1a1422'; g.fillRect(x - 1, y - 1, w + 2, 4); g.fillStyle = col; g.fillRect(x, y, Math.max(1, Math.round(w * clamp(f, 0, 1))), 2); }
   tapMark(P, tap, T) { if (!tap || tap.t >= .7) return; const g = this.g, [px, py] = P(tap.x, tap.y, tap.h), r = 3 + tap.t * 8; g.fillStyle = '#ffc23a'; for (let a = 0; a < 16; a++) if ((a + (T * 10 | 0)) % 2) g.fillRect(Math.round(px + Math.cos(a / 16 * 6.283) * r), Math.round(py + Math.sin(a / 16 * 6.283) * r * .6), 1, 1); }
   /* ---------- the lower deck: lamplight, hammocks, the cargo and your gold. up: how solid the main deck above still is ---------- */
-  builtPix(D, o) { const id = o.b.id, f = id === 'furnace' ? (fireLit() ? 1 : 0) + 2 * (save.fire?.lv || 1) : id === 'line' && !me.docked && !D.raid ? 1 : 0, F = D.bF || (D.bF = {}), k = 'B' + id + o.b.f + f; return F[k] || (F[k] = belowItemPix('b_' + id, D.bl || D.g, { side: o.b.f }, f)); }
+  builtPix(D, o) { const id = o.b.id, f = id === 'furnace' ? (fireLit() ? 1 : 0) + 2 * (save.fire?.lv || 1) : id === 'coffer' ? Math.ceil(clamp(cofferGold(o.b) / Math.max(1, cofferCap()), 0, 1) * 3) : id === 'line' && !me.docked && !D.raid ? 1 : 0, F = D.bF || (D.bF = {}), k = 'B' + id + o.b.f + f; return F[k] || (F[k] = belowItemPix('b_' + id, D.bl || D.g, { side: o.b.f }, f)); }
   // the thing you are about to place: green where it fits, red where it doesn't
   ghost(P, D) { const B = D.build, g = this.g; if (!B || B.lv !== (D.lv || 0)) return; const fl = B.lv ? D.bl.fl : D.g.lv(B.z), [px, py] = P(B.x * PPM, -B.z * PPM, fl), r = BUILD(B.id).r, col = B.ok ? '63,220,106' : '230,50,36', s = belowItemPix('b_' + B.id, D.bl || D.g, { side: B.f }, 0), key = B.id + B.f + B.ok; if (this.gk !== key) { this.gk = key; const c = this.gc = document.createElement('canvas'); c.width = s.w; c.height = s.h; const q = c.getContext('2d'); q.drawImage(s.cv, 0, 0); q.globalCompositeOperation = 'source-atop'; q.fillStyle = `rgba(${col},.5)`; q.fillRect(0, 0, s.w, s.h); }
     g.fillStyle = `rgba(${col},.3)`; g.beginPath(); g.ellipse(px, py, (r + .3) * PPM, (r + .3) * PPM * DS, 0, 0, 6.2832); g.fill(); g.fillStyle = `rgb(${col})`; for (let i = 0; i < 36; i++) if ((i + (this.gT * 6 | 0)) % 3) g.fillRect(Math.round(px + Math.cos(i / 36 * 6.283) * (r + .3) * PPM), Math.round(py + Math.sin(i / 36 * 6.283) * (r + .3) * PPM * DS), 1, 1);
     g.globalAlpha = .9; g.drawImage(this.gc, Math.round(px - s.ox), Math.round(py - s.oy)); g.globalAlpha = 1; }
   below(w, P, put, cx, cy, up) {
-    const g = this.g, D = w.deck, b = D.bl, sp = D.bsp, T = w.T, list = [], fill = clamp(w.gold / Math.max(1, w.cap), 0, 1), o = b.hole;
+    const g = this.g, D = w.deck, b = D.bl, sp = D.bsp, T = w.T, list = [], fill = clamp(w.gold / Math.max(1, w.capBase), 0, 1), o = b.hole;
     if (up < 1) { g.fillStyle = `rgba(6,8,22,${(.55 * (1 - up)).toFixed(3)})`; g.fillRect(0, 0, this.W, this.H); }
     g.drawImage(sp.base.cv, cx - sp.ox, cy - sp.oy);
     for (const o of D.bItems) { if (o.k === 'lamp' || o.k === 'stairs') continue; let s = o.spr, a;

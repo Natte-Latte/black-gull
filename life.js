@@ -47,6 +47,7 @@ const MATS = {
 // what you can make and place aboard. r: how much floor it needs, hand: no work bench needed, many: you can have more than one
 const BUILDS = [
   { id: 'barrel', name: 'Barrel', r: .5, hand: 1, cost: { wood: 6 }, many: 1, use: 'OPEN THE BARREL', good: 'Stores 8 stacks of anything. Place as many as fit.' },
+  { id: 'coffer', name: 'Gold chest', r: .6, cost: { wood: 8, iron: 2 }, max: 10, use: 'OPEN THE GOLD CHEST', get good() { return `Holds ${num(cofferCap())} more gold on this ship. A bigger ship\u2019s chests hold more. Place up to 10, on deck or below.`; } },
   { id: 'bench', name: 'Work bench', r: .65, hand: 1, cost: { wood: 10 }, use: 'USE THE WORK BENCH', good: 'Makes furniture, heavy shot, patch kits and lasting gear.' },
   { id: 'furnace', at: 'low', name: 'Furnace', r: .65, cost: { stone: 12, wood: 4 }, use: 'USE THE FURNACE', good: 'Melts ore into iron, bronze and steel, bakes charcoal, and can be built up into a forge.' },
   { id: 'stove', at: 'low', name: 'Galley stove', r: .6, cost: { stone: 8, iron: 2 }, use: 'USE THE STOVE', good: 'Cooks fish into meals that fill the crew.' },
