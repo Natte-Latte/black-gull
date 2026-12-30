@@ -1,0 +1,4 @@
+(async()=>{const g=await require('./b')({h:723});const {E,p,w}=g;
+await E(`save.seen=4;save.docked='';{const q=PORT('palmkey');save.x=q.x+1.2;save.y=q.y-1.2}save.ship='schooner';board();w.ships=[];spawnT=1e9;D.lv=D.dn=1;D.h=D.bl.fl;D.x=0;D.y=-(D.g.hole.z0-1.5)*PPM;give('barrel',1);startBuild('barrel');endBuild(true);void 0`);await w(900);
+let bad=0;for(const f of [.05,.25,.5,.75,.95]){const r=await p.locator('#act').boundingBox();await p.mouse.move(r.x+r.width*f,r.y+r.height/2);await p.mouse.down();await w(150);const q=await p.locator('#act').boundingBox();await p.mouse.up();await w(250);const o=await E("!document.querySelector('#cove').hidden");if(!o)bad++;console.log('press at',f,'moved',(q.x-r.x).toFixed(0),'px, opened',o);await E('closeDrawer()');await w(250)}
+console.log(bad?'FAIL':'ok');await g.end()})()

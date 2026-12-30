@@ -1,0 +1,6 @@
+// a phone with an old save, and a newer one in the cloud that arrives late: the cloud one must win and get its things
+(async()=>{const g=await require('./b')();const {E,p,w}=g;p.setDefaultNavigationTimeout(20000);
+await E("{const c=JSON.parse(JSON.stringify({...save,seen:4,fleet:['sloop','schooner','brig'],ship:'brig',bank:204,t:Date.now()+1000,put:{brig:[],schooner:[{f:1,id:'barrel',inv:[{k:'copper',n:10}],lv:1,x:2.75,z:-7},{f:-1,id:'bench',lv:1,x:2.75,z:-3.75},{f:-1,id:'furnace',lv:1,x:-2.75,z:.25}]}}));delete c.moved;c.t=Date.now()+60000;sessionStorage.c=JSON.stringify(c)}void 0");
+await p.addInitScript("window.sets=[];window.claude={use:async k=>k==='user'?{id:async()=>'u'}:{doc:()=>({get:async()=>{await new Promise(r=>setTimeout(r,900));return{exists:true,metadata:{},data:()=>JSON.parse(sessionStorage.c)}},set:async d=>{window.sets.push(d);sessionStorage.c=JSON.stringify(d)}})}}");
+for(let i=0;i<2;i++){await p.reload();await w(2600);console.log(await E("save.ship+' bank '+save.bank+' moved '+save.moved+' '+placed().map(o=>o.id)+' wood '+countIn(casks()[0],'wood')+' stone '+countIn(casks()[0],'stone')+' copper '+have('copper')+' | '+Object.keys(save.put)+' | cloud '+sets.length+' '+(sets.at(-1)?.put?.brig||[]).length"))}
+await g.end()})().catch(e=>{console.log(e);process.exit(1)})

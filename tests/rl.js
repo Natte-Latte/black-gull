@@ -1,0 +1,4 @@
+(async()=>{const g=await require('./b')();const {E,p,w}=g;p.setDefaultNavigationTimeout(20000);await E("Object.assign(save,{seen:4,fleet:['sloop','schooner'],ship:'schooner',docked:'',x:28.45,y:43.48,put:{sloop:[{id:'bench',x:-1,z:-3,f:1,lv:1}]}});delete save.moved;board();keep();globalThis.keep0=1;const k=Object.keys(localStorage).find(k=>localStorage[k].includes('\"put\"'));sessionStorage.k=k;sessionStorage.v=localStorage[k];void 0");
+await p.addInitScript("if(sessionStorage.v&&!sessionStorage.d){localStorage[sessionStorage.k]=sessionStorage.v;sessionStorage.d=1}");
+for(let i=0;i<2;i++){await p.reload();await w(1500);console.log(await E("save.ship+' '+save.moved+' '+placed().map(o=>o.id)+' '+have('wood')+' '+have('stone')+' '+Object.keys(save.put)"))}
+await g.end()})().catch(e=>{console.log(e);process.exit(1)})

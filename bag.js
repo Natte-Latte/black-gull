@@ -1,0 +1,150 @@
+/* Your bag and the barrels aboard, gathering ashore, and placing what you build: drag it about, green where it fits, red where it doesn't. */
+const NODE = {
+  tree: { tool: 'axe', hits: 7, get: { wood: 6 }, c: ['#d8b078', '#8a5a34', '#4a9440'] }, giant: { tool: 'axe', lv: 1, hits: 14, get: { wood: 18 }, c: ['#d8b078', '#8a5a34', '#2a6630'] }, palm: { tool: 'axe', hits: 5, get: { wood: 3, fruit: 2 }, c: ['#c8a070', '#3a8a40'] }, drift: { tool: 'axe', hits: 4, get: { wood: 4 }, c: ['#b49c7c'] },
+  rock: { tool: 'pick', hits: 6, get: { stone: 5 }, c: ['#b0a498', '#7a726c'] }, ore: { tool: 'pick', hits: 8, get: { ore: 3, stone: 2 }, c: ['#e08a3a', '#8a6458'] }, copper: { tool: 'pick', hits: 7, get: { copper: 3, stone: 1 }, c: ['#f0904a', '#5e6a62'] }, vein: { tool: 'pick', lv: 1, hits: 11, get: { ore: 7 }, c: ['#c86a4a', '#e8ecf8'] }, moon: { tool: 'pick', lv: 2, hits: 16, get: { moon: 2 }, c: ['#8fd0ff', '#eafaff'] },
+  flax: { hits: 2, get: { cloth: 2 }, c: ['#f4f0ff', '#7a9a4a'] }, bush: { hits: 2, get: { fruit: 3 }, c: ['#ff7a3a', '#4a8a3a'] }
+};
+const BARREL = () => 8 + (TRAITS[me.d.id].barrel || 0), BAG = () => save.tools?.satchel ? 18 : 12, stackOf = k => k === 'barrel' ? 5 : BUILD(k) ? 1 : k === 'shot' ? 30 : 10, nameOf = k => MATS[k]?.[0] || BUILD(k)?.name || k;
+const padTo = (a, n) => { while (a.length < n) a.push(null); return a; };
+const placed = () => { const b = save.put || (save.put = {}); return b[me.d.id] || (b[me.d.id] = []); }, builds = id => placed().reduce((a, o) => a + (o.id === id), 0);
+function bag() { // an older save kept one number for each supply: it all goes in the bag, and what doesn't fit goes in barrels later
+  if (!save.inv) { save.inv = []; padTo(save.inv, BAG()); if (save.mat) for (const k in save.mat) { if (MATS[k]) save.mat[k] = stash(save.inv, k, save.mat[k] || 0); else delete save.mat[k]; } else { stash(save.inv, 'wood', 12); stash(save.inv, 'stone', 4); stash(save.inv, 'fruit', 4); } } return padTo(save.inv, BAG());
+}
+const casks = () => placed().filter(o => o.id === 'barrel').map(o => padTo(o.inv || (o.inv = []), BARREL())), holds = () => [bag(), ...casks()];
+const countIn = (inv, k) => inv.reduce((a, s) => a + (s?.k === k ? s.n : 0), 0), have = k => holds().reduce((a, i) => a + countIn(i, k), 0);
+const roomIn = (inv, k) => inv.reduce((a, s) => a + (!s ? stackOf(k) : s.k === k ? Math.max(0, stackOf(k) - s.n) : 0), 0);
+// put n of a thing away, topping up stacks first. Gives back what didn't fit
+function stash(inv, k, n) { const m = stackOf(k); for (const s of inv) if (n > 0 && s?.k === k && s.n < m) { const q = Math.min(n, m - s.n); s.n += q; n -= q; } for (let i = 0; i < inv.length && n > 0; i++) if (!inv[i]) { const q = Math.min(n, m); inv[i] = { k, n: q }; n -= q; } return n; }
+const give = (k, n, to = holds()) => { for (const i of to) if (n > 0) n = stash(i, k, n); return n; };
+function take(k, n) { for (const inv of holds()) for (let i = inv.length - 1; i >= 0 && n > 0; i--) { const s = inv[i]; if (s?.k !== k) continue; const q = Math.min(n, s.n); s.n -= q; n -= q; if (!s.n) inv[i] = null; } return n; }
+const costText = c => Object.entries(c).map(([k, n]) => `${n} ${MATS[k][0].toLowerCase()}`).join(', '), canPay = c => Object.entries(c).every(([k, n]) => have(k) >= n), pay = c => { for (const k in c) take(k, c[k]); };
+function gain(k, n, x, y) { const got = n - give(k, n); if (x != null) w.fx.push({ k: 'word', x, y, t: 0, life: 1.2, s: got ? `+${got} ${MATS[k][0].toUpperCase()}` : 'NO ROOM', col: got ? '#8fe8a0' : '#ffc23a' }); if (!got) once('full', 'YOUR BAG AND BARRELS ARE FULL', 'warn', 3, 60); return got; }
+function make(r, id, n) { if (!canPay(r.cost)) return 0; const was = JSON.stringify([save.inv, save.put]); pay(r.cost); if (give(id, n)) { [save.inv, save.put] = JSON.parse(was); syncBuilt(); toast('NO ROOM IN YOUR BAG FOR THAT', 'warn', 2.4); return 0; } keep(); return 1; }
+
+/* ---------- pictures of things ---------- */
+const matPics = {};
+function matPix(k) {
+  if (matPics[k]) return matPics[k]; const p = new Pix(26, 26, 13, 13, 18, DP), R = rng(k.length * 31 + 7);
+  if (k === 'wood') { for (const [y, z] of [[.18, -.3], [.18, .3], [.5, 0]]) { p.bone('#a8703c', [-.75, y, z], [.65, y, z], .24); p.ball('#e0b880', .72, y, z, .17, .19, .9); } }
+  else if (k === 'stone') for (const [x, y, z, r] of [[-.4, .25, 0, .42], [.4, .22, .1, .38], [0, .6, 0, .4], [.1, .2, -.5, .3]]) p.ball(['#9a9086', '#7f776f', '#aaa095'][x * 9 + 9 & 1], x, y, z, r);
+  else if (k === 'ore') { for (const [x, y, z, r] of [[-.35, .25, 0, .45], [.4, .25, .05, .4], [0, .55, 0, .42]]) p.ball('#7a5a50', x, y, z, r); for (let i = 0; i < 8; i++) p.ball(i % 3 ? '#e8923a' : '#ffd08a', (R() - .5) * 1.2, .2 + R() * .7, -.5, .1, undefined, .95); }
+  else if (k === 'copper' || k === 'moon') { const [a, b, hi] = CAVEORE[k]; if (k === 'moon') for (let i = 0; i < 7; i++) p.bone(i % 3 ? b : hi, [(i - 3) * .16, .05, -(i % 2) * .2], [(i - 3) * .34, .8 + R() * .7, 0], .22, .06); else { for (const [x, y, z, r] of [[-.35, .25, 0, .45], [.4, .25, .05, .4], [0, .55, 0, .42]]) p.ball(a, x, y, z, r); for (let i = 0; i < 10; i++) p.ball(i % 3 ? b : hi, (R() - .5) * 1.2, .2 + R() * .7, -.5, .13, undefined, .95); } }
+  else if (k === 'coal') for (const [x, y, z, r] of [[-.4, .25, 0, .4], [.4, .22, .1, .36], [0, .6, 0, .38], [.1, .2, -.5, .3]]) { p.ball('#3a3442', x, y, z, r); p.ball('#6e6680', x - .1, y + .12, z - .3, .1, undefined, .9); }
+  else if (k === 'iron' || k === 'bronze' || k === 'steel') for (const [x, y, z] of [[-.38, 0, 0], [.38, 0, 0], [0, .34, 0]]) { box(p, { iron: '#97a1b6', bronze: '#d0842e', steel: '#c4d4f0' }[k], x, y, z, .66, .3, .9, 1); box(p, { iron: '#c8d0e0', bronze: '#ffc872', steel: '#ffffff' }[k], x, y + .3, z, .5, .04, .7, 1); }
+  else if (k === 'cloth') { p.bone('#efe2c0', [-.7, .35, .1], [.7, .35, .1], .36); p.ball('#c8b48c', .74, .35, .1, .2, .28, .9); p.quad('#d8c8a0', [-.7, .1, -.3], [.55, .1, -.3], [.55, .06, -.75], [-.7, .06, -.75], .95); p.bone('#d92a1c', [-.1, .35, .1], [.08, .35, .1], .38); }
+  else if (k === 'fish') { p.ball('#7fb8d8', -.05, .3, 0, .62, .32); p.ball('#cfe8f4', -.05, .18, -.18, .45, .16); p.quad('#5a98c0', [.45, .3, 0], [.95, .62, 0], [.85, .3, 0], [.95, 0, 0], .9); p.ball('#1a1422', -.45, .38, -.24, .07); }
+  else if (k === 'fruit') { for (const [x, y, z, c] of [[-.36, .32, 0, '#ff8a2a'], [.36, .3, .05, '#e83a3a'], [0, .36, -.35, '#ffb02a']]) p.ball(c, x, y, z, .36); p.bone('#5a3a26', [0, .7, 0], [.08, .95, 0], .05); p.ball('#4a9440', .24, .9, 0, .24, .1, .9); }
+  else if (k === 'shot') for (const [x, y, z] of [[-.38, .3, -.1], [.38, .3, -.1], [0, .3, .4], [0, .78, .08]]) { p.ball('#4a4a58', x, y, z, .34); p.ball('#9aa0b4', x - .1, y + .14, z - .2, .08, undefined, 1); }
+  else if (k === 'kit') { box(p, '#c8963a', 0, 0, 0, 1.3, .6, .8, 1); box(p, '#8a5a34', 0, .24, -.41, 1.32, .1, .02, 1); p.bone('#a8703c', [-.4, .7, 0], [.35, .8, -.1], .07); box(p, '#9aa0b0', .4, .7, -.1, .2, .3, .34, 1); }
+  return matPics[k] = p.done();
+}
+const thingPix = k => BUILD(k) ? belowItemPix('b_' + k, (D.bl || D.g), { side: 1 }, 0) : matPix(k);
+const buildIcon = k => { const c = el('canvas', 'pic'), s = thingPix(k), n = BUILD(k) ? 34 : 26; c.width = c.height = n; const g = c.getContext('2d'), x0 = s.w / 2, d = g; d.imageSmoothingEnabled = false; const f = Math.min(1, n / Math.max(s.w, s.h)); d.drawImage(s.cv, Math.round((n - s.w * f) / 2), Math.round((n - s.h * f) / 2), Math.round(s.w * f), Math.round(s.h * f)); return c; };
+
+/* ---------- looking in the bag and in barrels ---------- */
+let bagSel = -1;
+const slotBtn = (s, on, f) => { const b = el('button', 'slot' + (on ? ' on' : '') + (s ? '' : ' none')); b.type = 'button'; b.setAttribute('aria-label', s ? `${s.n} ${nameOf(s.k)}` : 'Empty'); if (s) { b.append(buildIcon(s.k)); if (s.n > 1 || !BUILD(s.k)) b.append(el('span', '', String(s.n))); } b.addEventListener('click', f); return b; };
+const grid = (inv, sel, f) => { const g = el('div', 'slots'); inv.forEach((s, i) => g.append(slotBtn(s, i === sel, () => f(s, i)))); return g; };
+const aboard = () => onShip(D.x, D.y) && !D.boarding, usedIn = inv => inv.filter(Boolean).length;
+const craftCard = (title, r, id, n, again) => { const own = r.tool && save.tools?.[r.id], q = btn(own ? 'MADE' : 'MAKE', () => { if (r.tool) { if (!canPay(r.cost)) return; pay(r.cost); (save.tools || (save.tools = {}))[r.id] = 1; keep(); } else if (!make(r, id, n)) return; tally(); sfx(BUILD(id) ? 'thud' : 'clash'); toast(BUILD(id) ? `${r.name.toUpperCase()} IS IN YOUR BAG. TAP IT TO PLACE IT` : `${r.name.toUpperCase()} MADE`, 'good', 2.4); keepScroll(again); }, 'brass'); q.disabled = own || !canPay(r.cost); return card(title, [[r.good], [r.bad, 'bad'], [`Costs ${costText(r.cost)}`, 'how']], q, own, BUILD(id) || MATS[id] ? buildIcon(id) : null); };
+function bagView() {
+  if (D.boarding) return; tally(); const inv = bag(), s = inv[bagSel], kids = [el('p', '', `${usedIn(inv)} of ${BAG()} pockets full. A pocket holds 10 of one thing.`), grid(inv, bagSel, (q, i) => { if (bagSel >= 0 && inv[bagSel] && bagSel !== i && !(q && q.k !== inv[bagSel].k)) { const a = inv[bagSel]; if (!q) { inv[i] = a; inv[bagSel] = null; } else { const m = Math.min(a.n, stackOf(a.k) - q.n); q.n += m; a.n -= m; if (!a.n) inv[bagSel] = null; } bagSel = -1; keep(); } else bagSel = q && bagSel !== i ? i : -1; sfx('tick'); keepScroll(bagView); })];
+  if (s) { const b = BUILD(s.k), row = el('div', 'acts2'), add = (t, f) => row.append(btn(t, f, 'brass')); if (b) add('PLACE IT', () => startBuild(s.k)); if (s.k === 'fruit') add('EAT ONE', () => { if ((save.fed ?? 100) >= 99 && (save.wet ?? 100) >= 99) return toast('NOBODY IS HUNGRY', '', 1.6); if (!--s.n) inv[bagSel] = null; save.fed = Math.min(100, (save.fed ?? 100) + 8); save.wet = Math.min(100, (save.wet ?? 100) + 5); sfx('buy'); keep(); keepScroll(bagView); }); if (s.k === 'kit' && !me.docked) add('USE IT', () => { useKit(); closeDrawer(); });
+    if (casks().length && aboard()) add('STOW IT', () => { s.n = give(s.k, s.n, casks()); if (!s.n) { inv[bagSel] = null; bagSel = -1; } else toast('YOUR BARRELS ARE FULL', 'warn', 2); sfx('thud'); keep(); keepScroll(bagView); }); add('THROW AWAY', e => { inv[bagSel] = null; bagSel = -1; sfx('splash'); keep(); keepScroll(bagView); });
+    const c = el('div', 'picked'); c.append(el('b', '', `${nameOf(s.k)}${s.n > 1 ? ' \u00d7' + s.n : ''}`), el('p', '', b ? b.good : MATS[s.k][3]), row); kids.push(c); }
+  const cs = casks(); kids.push(el('p', '', cs.length ? `${cs.length} barrel${cs.length > 1 ? 's' : ''} aboard, ${cs.reduce((a, i) => a + usedIn(i), 0)} of ${cs.length * BARREL()} places full. Crafting uses what is in them too.` : 'No barrels aboard yet. Make one below, then place it on your ship to store more.'));
+  kids.push(el('h3', 'sub', 'YOUR TOOLS'), ...toolCards(bagView), el('h3', 'sub', 'MAKE BY HAND')); for (const b of BUILDS.filter(q => q.hand)) kids.push(craftCard(b.name, b, b.id, 1, bagView)); kids.push(el('p', '', builds('bench') ? 'Tap your work bench to make everything else.' : 'Place a work bench on your ship to make everything else.')); pause('YOUR BAG', kids);
+}
+function cask(o) {
+  const inv = padTo(o.b.inv || (o.b.inv = []), BARREL()), mine = bag(), move = (from, i, to, msg) => { const s = from[i]; if (!s) return; s.n = stash(to, s.k, s.n); if (!s.n) from[i] = null; else toast(msg, 'warn', 1.8); sfx('thud'); keep(); keepScroll(() => cask(o)); }, all = (from, to, msg) => { let left = 0; from.forEach((s, i) => { if (!s) return; s.n = stash(to, s.k, s.n); if (!s.n) from[i] = null; else left = 1; }); if (left) toast(msg, 'warn', 1.8); sfx('thud'); keep(); keepScroll(() => cask(o)); };
+  const row = el('div', 'acts2'); row.append(btn('PUT ALL IN', () => all(mine, inv, 'THE BARREL IS FULL'), 'brass'), btn('TAKE ALL', () => all(inv, mine, 'YOUR BAG IS FULL'), 'brass'));
+  pause('BARREL', [el('p', '', 'Tap a stack to move it across.'), el('h3', 'sub', `IN THE BARREL, ${usedIn(inv)} OF ${inv.length}`), grid(inv, -1, (s, i) => move(inv, i, mine, 'YOUR BAG IS FULL')), row, el('h3', 'sub', `IN YOUR BAG, ${usedIn(mine)} OF ${mine.length}`), grid(mine, -1, (s, i) => move(mine, i, inv, 'THE BARREL IS FULL')), moveRow(o)]);
+}
+
+/* ---------- gathering ashore ---------- */
+const nodeGone = (c, n) => (save.gone?.[c.port.id]?.[n.i] || 0) > Date.now();
+function chopTick(dt) {
+  D.chips = (D.chips || []).filter(c => (c.t += dt) < c.life); for (const c of D.chips) { c.x += c.vx * dt; c.y += c.vy * dt; c.h += c.vh * dt; c.vh -= 14 * dt; if (c.h < D.cove.hq) { c.h = D.cove.hq; c.vx *= .8; c.vy *= .8; } } D.pops = (D.pops || []).filter(q => (q.t += dt) < 1.3);
+  if (D.air > 0) D.air -= dt; if (D.out > 0) D.out -= dt; if (D.chop && toolOf(D.chop)) { D.out = .5; D.tool = toolOf(D.chop); } if (D.ashore) for (const n of D.cove.nodes) if (n.hit > 0) n.hit -= dt; const n = D.chop; if (!n) return; if (D.path || D.stick || D.goal || !D.ashore || nodeGone(D.cove, n) || Math.hypot(n.x - D.x / PPM, n.z + D.y / PPM) > 2.6) { D.chop = null; return; }
+  D.dir = n.x * PPM > D.x ? 3 : 2; if ((D.chopT -= dt) > 0) return; const K0 = NODE[n.k], inv = bag(), main = Object.keys(K0.get)[0]; if (!roomIn(inv, main)) { D.chop = null; toast('YOUR BAG IS FULL. STOW THINGS IN A BARREL ABOARD', 'warn', 3); sfx('tick'); return; }
+  const tl = K0.tool, tr = tl ? tierIn(tl) : 0; if (tl) D.tool = tl; if (tl && tr < (K0.lv || 0)) { D.chop = null; D.air = .4; n.hit = .22; sfx('clash'); once('hard' + n.k, `TOO HARD FOR A ${TIER[tr].toUpperCase()} ${TOOLS[tl].name.toUpperCase()}. YOU NEED ${['', 'COPPER', 'IRON', 'MOONSTEEL'][K0.lv]}`, 'warn', 3, 3); return; }
+  D.chopT = .42; n.hit = .22; n.done = (n.done || 0) + (tl ? TIERK[tr] : 1); sfx(tl === 'pick' ? 'clash' : n.k === 'flax' || n.k === 'bush' ? 'tick' : 'thud'); const last = n.done >= K0.hits;
+  for (let i = 0; i < (last ? 16 : 6); i++) { const a = Math.random() * 6.28, v = 8 + Math.random() * 22; D.chips.push({ x: n.x * PPM, y: -n.z * PPM + 1, h: D.cove.hq + .7, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .6, vh: 2 + Math.random() * 4, t: 0, life: .5 + Math.random() * .5, c: pick(K0.c) }); }
+  if (!last) return; n.done = 0; D.chop = null; ((save.gone || (save.gone = {}))[D.cove.port.id] || (save.gone[D.cove.port.id] = {}))[n.i] = Date.now() + 8 * 60e3; let i = 0;
+  for (const k in K0.get) { const want = Math.round(K0.get[k] * K('find') * (1 + .25 * tr)), got = want - stash(inv, k, want); if (got) D.pops.push({ x: n.x * PPM, y: -n.z * PPM, t: -.18 * i++, s: `+${got} ${MATS[k][0].toUpperCase()}` }); } keep(); D.near = null; tip('bag', 'IT GOES IN YOUR BAG', 3);
+}
+
+/* ---------- placing things on your ship ---------- */
+const railAt = (g, x, z) => (x < 0 ? -1 : 1) * Math.round((g.hw(z) - .16) * 20) / 20;
+function toRail(o) { // lines placed before they had a rail to sit on move to the nearest free stretch
+  const g = D.g, B = { id: 'line', lv: 0 }, s = o.x < 0 ? -1 : 1; for (let d = 0; d < g.L; d += .25) for (const q of [1, -1]) for (const e of [s, -s]) { const z = Math.round((o.z + d * q) * 4) / 4, x = railAt(g, e, z); if (!why(B, x, z, o)) { Object.assign(o, { x, z, f: e, lv: 0, rail: 1 }); return; } } placed().splice(placed().indexOf(o), 1); give('line', 1); }
+function syncBuilt() {
+  if (!D || D.boarding) return; const g = D.g, b = D.bl; bag();
+  const old = save.built?.[me.d.id]; if (old && b) { delete save.built[me.d.id]; for (const i in old) { const s = b.oldSlots[i], id = old[i]; if (!BUILD(id)) continue; if (s) placed().push({ id, x: Math.round(s.x * 4) / 4, z: Math.round(s.z * 4) / 4, f: s.x < 0 ? -1 : 1, lv: 1 }); else give(id, 1); } }
+  if (save.mat) { let left = 0; for (const k in save.mat) left += save.mat[k] = give(k, save.mat[k] || 0); if (!left) delete save.mat; }
+  D.items = D.items.filter(o => o.k !== 'built'); if (b) D.bItems = D.bItems.filter(o => o.k !== 'built');
+  for (const o of [...placed()]) if (BUILD(o.id).rail && !o.rail) toRail(o);
+  for (const o of placed()) { const q = { k: 'built', b: o, x: o.x, z: o.z, px: o.x * PPM, y: -o.z * PPM, h: o.lv ? b?.fl : g.lv(o.z), r: BUILD(o.id).r, block: BUILD(o.id).rail ? 0 : 1, side: o.f }; if (!o.lv) D.items.push(q); else if (b) D.bItems.push(q); }
+  buildWalk(D); if (D.grid) for (const c of [D, ...D.crew]) { if (c.role === 'nest' || c.role === 'mate') continue; const G = c.lv ? D.low : D.grid; if (!G) continue; const [i, j] = cellOf(G, c.x, c.y); if (isNaN(cellH(G, i, j))) { const q = nearOpen(G, i, j, 12); if (q) { c.x = G.x0 + (q[0] + .5) * CELL; c.y = G.y0 + (q[1] + .5) * CELL; } } }
+}
+/* Everything you placed comes along when you change ships. Each thing looks for a free spot near where it stood before. What a smaller ship has no room for waits aboard the old one and is fetched next time */
+const FIRST = ['bench', 'furnace', 'stove', 'line', 'barrel'];
+function settle(o) { // find o a place aboard this ship, on the deck it stood on if it can
+  const rail = BUILD(o.id).rail; for (const lv of rail ? [0] : o.lv ? [1, 0] : [0, 1]) { const g = lv ? D.bl : D.g; if (!g || !(lv ? D.low : D.grid)) continue; const B = { id: o.id, lv }; if (!rail) { B.keys = reachKeys(B); B.before = flood(B); } const spots = [];
+    for (let z = Math.ceil(-g.L / 2 * 2) / 2; z < g.L / 2; z += .5) { if (rail) { for (const s of [1, -1]) spots.push([railAt(D.g, s, z), z]); continue; } const m = Math.floor(D.g.B); for (let x = -m; x <= m; x += .5) spots.push([x, z]); for (const s of [1, -1]) spots.push([s * Math.floor((g.iw(z) - BUILD(o.id).r) * 4) / 4, z]); }
+    // against the side if it can, so the middle stays clear to walk
+    const s = o.x < 0 ? -1 : 1, off = ([x, z]) => Math.abs(z - o.z) + (Math.sign(x) === s ? 0 : 1.5) + (rail ? 0 : Math.max(0, g.iw(z) - Math.abs(x)) * 1.6); spots.sort((a, b) => off(a) - off(b));
+    for (const [x, z] of spots) if (!why(B, x, z)) { Object.assign(o, { x, z, f: x < 0 ? -1 : 1, lv }); if (rail) o.rail = 1; placed().push(o); syncBuilt(); return 1; } }
+  return 0;
+}
+function carryOver() {
+  if (!D || D.boarding || !D.grid) return 0; const put = save.put || (save.put = {}), here = placed(), all = []; for (const id in put) if (id !== me.d.id) for (const o of put[id]) if (BUILD(o.id)) all.push([o, id]); if (!all.length) return 0;
+  const rank = o => { const i = FIRST.indexOf(o.id); return (i < 0 ? 9 : i) - ((o.inv || []).some(Boolean) ? 9 : 0); }; all.sort((a, b) => rank(a[0]) - rank(b[0])); let n = 0, left = 0;
+  for (const [o, id] of all) { const twice = BUILD(o.id).many !== 1 && here.some(q => q.id === o.id); if (twice ? give(o.id, 1) : !settle(o)) { left++; continue; } put[id].splice(put[id].indexOf(o), 1); n++; }
+  for (const id in put) if (id !== me.d.id && !put[id].length) delete put[id]; tally(); crewSync(); keep();
+  if (n || left) toast(left ? `${left} THING${left > 1 ? 'S' : ''} DIDN\u2019T FIT AND WAIT${left > 1 ? '' : 'S'} ABOARD YOUR OTHER SHIP` : 'EVERYTHING FROM YOUR OLD SHIP IS ABOARD', left ? 'warn' : 'good', 4); return n;
+}
+// ships changed before things came along: fetch it all once, make good what is missing, and fill the barrel with wood and stone
+function makeGood() {
+  if (save.moved || !D || D.boarding || !D.grid) return; const owed = save.fleet.length > 1; save.moved = 1; if (!owed) { keep(); return; } carryOver();
+  for (const id of ['bench', 'furnace', 'barrel', 'line']) if (!builds(id)) settle({ id, x: id === 'bench' ? -2 : 2, z: 0, f: 1, lv: id === 'line' ? 0 : 1 }) || give(id, 1);
+  const c = casks()[0]; if (c) { const was = c.splice(0); padTo(c, BARREL()); stash(c, 'wood', 15); stash(c, 'stone', 20); for (const s of was) if (s) { let left = give(s.k, s.n, [c, ...casks().slice(1), bag()]); if (left) { const o = { id: 'barrel', x: 2, z: 0, f: 1, lv: 1 }; if (settle(o)) left = give(s.k, left, casks()); } if (left) c.push({ k: s.k, n: left }); } }
+  syncBuilt(); tally(); crewSync(); keep(1);
+}
+function startBuild(id, from) {
+  closeDrawer(); if (D.boarding) return; if (helm) walkMode(true); if (!onShip(D.x, D.y)) return toast('GO ABOARD YOUR SHIP TO PLACE IT', 'warn', 2.6); if (!from && BUILD(id).many !== 1 && builds(id)) return toast(`YOU ALREADY HAVE A ${BUILD(id).name.toUpperCase()} ABOARD`, 'warn', 2.6);
+  if (BUILD(id).rail && D.lv) return toast('FISHING LINES CLIP ONTO THE RAIL. TAKE THEM UP ON DECK', 'warn', 3); if (from) { placed().splice(placed().indexOf(from), 1); syncBuilt(); } const lv = D.lv || 0, B = D.build = { id, lv, x: 0, z: 0, f: from?.f || (D.x < 0 ? -1 : 1), from }; D.path = null; D.goal = null; D.chop = null; tapped = null;
+  B.keys = reachKeys(B); B.before = flood(B); const cx = from ? from.x : D.x / PPM, cz = from ? from.z : -D.y / PPM, q = v => Math.round(v * 4) / 4; let best = null, bd = 1e9; for (let r = 0; r <= 9 && !best; r += .5) for (let a = 0; a < (r ? 16 : 1); a++) { const z = q(cz + Math.sin(a / 16 * 6.283) * r), x0 = q(cx + Math.cos(a / 16 * 6.283) * r), x = BUILD(id).rail ? railAt(D.g, x0, z) : x0, d = Math.hypot(x - cx, z - cz); if (d < bd && !why(B, x, z)) { bd = d; best = [x, z]; } } [B.x, B.z] = best || [BUILD(id).rail ? railAt(D.g, cx, q(cz)) : q(cx), q(cz)]; buildTick(); tip('build', 'DRAG IT ABOUT WITH YOUR FINGER. GREEN FITS, RED DOES NOT', 5);
+}
+let tapped = null;
+// the places that must stay within reach: the wheel, the stairs, the guns, the gold and everything already standing here
+const reachKeys = B => { const low = B.lv, o = (low ? D.bItems : D.items).filter(q => ['wheel', 'gun', 'gold', 'built', 'stairs', 'hatch'].includes(q.k)).map(q => [q.x, q.k === 'wheel' ? q.z - 1 : q.z, (q.r || .6) + 1.1]); if (!low) o.push([D.g.iw(0) - .6, 0, 1.2]); return o; };
+function flood(B, x, z, self) { // everywhere you could still walk with the thing standing at x, z
+  const G = B.lv ? D.low : D.grid, h = D.g.hole, seen = new Uint8Array(G.gw * G.gh), r = BUILD(B.id).r + .25, cut = (i, j) => x != null && Math.hypot((G.x0 + (i + .5) * CELL) / PPM - x, -(G.y0 + (j + .5) * CELL) / PPM - z) < r, s = nearOpen(G, ...cellOf(G, 0, -(B.lv ? h.z0 - .6 : h.z1 + .5) * PPM), 8), lim = Math.ceil((D.g.B / 2 * PPM - G.x0) / CELL) + 1; if (!s) return new Uint8Array(B.keys.length); const q = [s]; seen[s[1] * G.gw + s[0]] = 1;
+  while (q.length) { const [i, j] = q.pop(), h0 = cellH(G, i, j); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const I = i + a, J = j + b; if (I > lim) continue; const h1 = cellH(G, I, J); if (isNaN(h1) || Math.abs(h1 - h0) > .5 || seen[J * G.gw + I] || cut(I, J)) continue; seen[J * G.gw + I] = 1; q.push([I, J]); } }
+  return Uint8Array.from(self ? [...B.keys, [x, z, r + .9]] : B.keys, ([kx, kz, kr]) => { const [ci, cj] = cellOf(G, kx * PPM, -kz * PPM), n = Math.ceil(kr * PPM / CELL); for (let b = -n; b <= n; b++) for (let a = -n; a <= n; a++) { const I = ci + a, J = cj + b; if (I < 0 || J < 0 || I >= G.gw || J >= G.gh || !seen[J * G.gw + I]) continue; if (Math.hypot(a, b) * CELL <= kr * PPM) return 1; } return 0; });
+}
+// why it can't stand there, or nothing when it can
+function why(B, x, z, self) {
+  if (BUILD(B.id).rail) { const g = D.g; if (z > g.L / 2 - 4 || z < -g.L / 2 + 1.5) return 'NO RAIL TO HOLD IT THERE'; if (x > 0 && Math.abs(z) < 1.7) return 'THE GANGPLANK GOES THERE'; for (const o of D.items) if (o.k === 'gun' && o.side === Math.sign(x) && Math.abs(o.z - z) < 1.2) return 'THE GUN NEEDS ROOM'; for (const o of placed()) if (o !== self && !o.lv && Math.hypot(o.x - x, o.z - z) < BUILD(o.id).r + .75) return 'SOMETHING IS IN THE WAY'; return ''; }
+  const low = B.lv, g = low ? D.bl : D.g, r = BUILD(B.id).r, H = low ? belowH : deckH, h0 = H(g, Math.sign(x) * Math.min(Math.abs(x), g.iw(z) - .45), z);
+  if (Math.abs(x) + r > Math.min(g.iw(z), g.iw(z + r * .7), g.iw(z - r * .7)) + .04 || z > g.L / 2 - 1.4 || z < (low ? g.zs + .5 : -g.L / 2 + .8) + r * .5) return 'TOO CLOSE TO THE SIDE'; if (h0 == null) return low || !g.hole ? 'THE WAY MUST STAY OPEN' : 'NOT OVER THE STAIRS';
+  for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r, h = H(g, Math.sign(px) * Math.min(Math.abs(px), g.iw(pz) - .45), pz); if (h == null) return low && Math.abs(pz - g.cabZ) < .5 ? 'A WALL IS IN THE WAY' : 'NOT OVER THE STAIRS'; if (Math.abs(h - h0) > .05) return 'THE FLOOR IS NOT LEVEL THERE'; }
+  for (const o of low ? D.bItems : D.items) { if (!o.block && !['gun', 'wheel', 'hatch'].includes(o.k)) continue; const rr = o.k === 'wheel' ? 1.3 : o.k === 'gun' ? Math.max(o.r || .6, .8) + .25 : o.k === 'hatch' ? 0 : o.r || .5; if (rr && Math.hypot(o.x - x, o.z - z) < rr + r + .02) return o.k === 'gun' ? 'THE GUN NEEDS ROOM' : o.k === 'wheel' ? 'KEEP THE WHEEL CLEAR' : 'SOMETHING IS IN THE WAY'; if (o.k === 'wheel' && Math.hypot(o.x - x, o.z - 1 - z) < r + .8) return 'KEEP THE WHEEL CLEAR'; }
+  if (!low) for (const c of D.crew) if (c.role === 'gun' && Math.hypot(c.x0g / PPM - x, -c.y0g / PPM - z) < r + .45) return 'A GUNNER STANDS THERE';
+  const now = flood(B, x, z, 1); if (!now[now.length - 1]) return 'YOU COULD NOT REACH IT THERE'; for (let i = 0; i < now.length - 1; i++) if (B.before[i] && !now[i]) return 'THAT BLOCKS THE WAY'; return '';
+}
+function buildTick() { const B = D.build; if (!B) return; if (B.lv !== (D.lv || 0)) { endBuild(false); return; } const key = B.x + ',' + B.z; if (key !== B.key) { B.key = key; if (BUILD(B.id).rail) B.f = B.x < 0 ? -1 : 1; B.why = why(B, B.x, B.z); B.ok = !B.why; } D.path = null; }
+function dragBuild(e) {
+  const B = D.build, r = cv.getBoundingClientRect(), sx = (e.clientX - r.left) / r.width * view.W, sy = (e.clientY - r.top) / r.height * view.H, [ox, oy] = view.deckAt || view.at(me.x, me.y), fl = B.lv ? D.bl.fl : D.g.lv(B.z), at = [(sx - ox) / PPM, -((sy - oy + fl * DC * PPM) / DS) / PPM], g = B.lv ? D.bl : D.g;
+  if (e.type === 'pointerdown') B.off = Math.hypot(at[0] - B.x, at[1] - B.z) < 2.4 ? [B.x - at[0], B.z - at[1]] : [0, 0]; const q = v => Math.round(v * 4) / 4, z = q(clamp(at[1] + B.off[1], -g.L / 2, g.L / 2)), x1 = q(clamp(at[0] + B.off[0], -g.B / 2, g.B / 2)), x = BUILD(B.id).rail ? railAt(g, x1, z) : x1; if (x !== B.x || z !== B.z) { B.x = x; B.z = z; buildTick(); }
+}
+function endBuild(yes) {
+  const B = D.build; if (!B) return; if (yes) { buildTick(); if (!B.ok) return; const o = B.from || { id: B.id, lv: B.lv }; if (!B.from && take(B.id, 1)) { D.build = null; return; } Object.assign(o, { x: B.x, z: B.z, f: B.f, lv: B.lv }); if (BUILD(B.id).rail) o.rail = 1; placed().push(o); sfx('thud'); setTimeout(() => sfx('thud'), 180); toast(B.from ? 'MOVED' : `${BUILD(B.id).name.toUpperCase()} PLACED`, 'good', 1.8); }
+  else if (B.from) placed().push(B.from); D.build = null; syncBuilt(); tally(); crewSync(); keep(); if (yes && !B.from && BUILD(B.id).many === 1 && have(B.id) && B.id !== 'barrel') startBuild(B.id);
+}
+const moveRow = o => { const r = el('div', 'acts2'); r.append(btn('MOVE IT', () => startBuild(o.b.id, o.b), 'brass'), btn('PICK IT UP', () => { if ((o.b.inv || []).some(Boolean)) return toast('EMPTY THE BARREL FIRST', 'warn', 2); if (!roomIn(bag(), o.b.id)) return toast('YOUR BAG IS FULL', 'warn', 2); placed().splice(placed().indexOf(o.b), 1); stash(bag(), o.b.id, 1); if (o.b.id === 'furnace') emptyFurnace(); syncBuilt(); tally(); crewSync(); sfx('thud'); keep(); closeDrawer(); }, 'brass')); return r; };
+function useBuilt(o) {
+  const id = o.b.id; if (id === 'barrel') return cask(o); if (id === 'bench') return bench(o); if (id === 'furnace') return furnace(o); if (id === 'stove') return stove(o);
+  const b = BUILD(id); pause(b.name.toUpperCase(), [el('p', '', b.good), ...(id === 'butt' ? [el('p', 'big', `Water ${Math.round(save.wet ?? 100)}%`)] : []), moveRow(o)]);
+}

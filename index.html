@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Black Gull pirate game</title>
+<meta name="claude:search" content="A pixel-art pirate ship game. Start in a hidden island cove, walk your ship's deck, take the wheel and sail the Caribbean and the Atlantic to chase merchant ships, fire broadsides and board them for gold, while navy frigates hunt you. Dock at colonial towns to trade cargo, take bounties and buy treasure maps. Bank your plunder at the cove and buy bigger ships and refits, from a little sloop to a man-o'-war.">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0c1020">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Black Gull">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="c" aria-label="The Caribbean Sea"></canvas><canvas id="t" aria-hidden="true"></canvas>
+
+<div id="ui">
+  <div id="left"><div class="panel" id="purse"><b id="gold">0 GOLD</b><i id="bank">BANKED 0</i><div id="hull"><u></u></div><i id="wanted"></i></div><button id="quests" class="panel" aria-label="Open your quests"><canvas id="qface" width="16" height="16" hidden></canvas><b id="qhead">★ QUESTS</b><i id="quest"></i></button><button id="crewB" class="panel" aria-label="Open crew and ship"><b>CREW</b></button><button id="bagB" class="panel" aria-label="Open your bag"><b>BAG</b></button><button id="flood" class="panel" aria-label="Send all hands to bail" hidden><b></b><i></i></button></div>
+  <div id="right"><div class="panel" id="clock"><b id="sname">SLOOP</b></div><canvas id="map" class="panel" width="84" height="64" role="button" aria-label="Open the map"></canvas><button id="gear" aria-label="Settings">☰</button></div>
+  <div id="course" class="panel"><button id="cMid" aria-label="Open the map to choose where to sail"><b id="cName">NO COURSE</b><i id="cInfo"></i></button></div>
+  <div id="foe" class="panel" hidden><b></b><p><i>HULL</i><u><s></s></u></p><p><i>SAILS</i><u><s></s></u></p><p><i>CREW</i><u><s></s></u></p></div>
+  <div id="toasts" aria-live="polite"></div>
+
+  <div id="helm" hidden>
+    <canvas id="wheel" width="60" height="60" aria-label="Ship's wheel. Drag to steer"></canvas>
+    <button class="hb fire" id="fireL" aria-label="Fire the left guns"><b>◀ FIRE</b><small>NO TARGET</small></button><button class="hb fire" id="fireR" aria-label="Fire the right guns"><b>FIRE ▶</b><small>NO TARGET</small></button>
+    <button class="hb small" id="sailDn">LESS<br>SAIL</button><button class="hb small" id="sailUp">MORE<br>SAIL</button>
+    <button class="hb small" id="shot"><b>ROUND SHOT</b><small>BREAKS HULLS</small></button><div id="acts"></div>
+    <div id="sails" class="panel"><i id="sailT">SAILS FURLED</i><i id="knots">0 KN</i></div>
+    <button id="leave">LEAVE WHEEL</button>
+  </div>
+  <div id="walk"><div id="stick" hidden><u></u></div><p id="hint" class="panel"></p></div>
+  <button id="act" hidden>ACT</button>
+  <div id="buildbar" class="panel" hidden><b id="bInfo" aria-live="polite"></b><div><button id="bNo">CANCEL</button><button id="bTurn">TURN</button><button id="bYes">PLACE</button></div></div>
+  <div id="big" aria-live="polite"></div>
+  <div id="title"><h1>Black Gull</h1><p>A pirate's life on the Spanish Main</p></div>
+</div>
+
+<section id="chart" hidden><header><h2>Chart</h2><i>PINCH TO ZOOM, DRAG TO MOVE</i><button class="x" id="chartX" aria-label="Close the map">✕</button></header><canvas id="chartCv" aria-label="Map of the Atlantic. Pinch to zoom, drag to move, tap a port"></canvas><div id="pick"></div></section>
+<section id="cove" class="drawer" hidden><header><h2>Gull Cove</h2><button class="x" id="coveX" aria-label="Back to your ship">✕</button></header><div id="coveBody"></div></section>
+<section id="menu" class="drawer small" hidden><header><h2>Settings</h2><button class="x" id="menuX" aria-label="Close settings">✕</button></header><div id="menuBody"></div></section>
+
+<script src="world.js"></script><script src="pix.js"></script><script src="view.js"></script><script src="gfx.js"></script><script src="deck.js"></script><script src="town.js"></script><script src="sound.js"></script><script src="isles.js"></script><script src="life.js"></script><script src="bag.js"></script><script src="mate.js"></script><script src="inn.js"></script><script src="game.js"></script>
+</body>
+</html>
