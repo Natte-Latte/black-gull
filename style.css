@@ -212,3 +212,7 @@ h1, h2, #big, .drawer h2, #chart h2 { font-family: var(--fh); letter-spacing: 0;
 /* what is inside a box aboard a ship you are raiding */
 .slots.lootgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 6px; } .lootgrid .slot { aspect-ratio: auto; min-height: 92px; padding: 6px 2px 4px; grid-template-rows: 1fr auto; } .lootgrid .slot em { font: 15px/1 var(--f); font-style: normal; color: #f4e4c0; text-align: center; overflow-wrap: anywhere; }
 .lootgrid .slot span { inset: 5px 7px auto auto; font-size: 18px; } .lootgrid .slot .pic { width: 58px; height: 58px; margin-top: 12px; }
+
+/* the big moments of a raid: black bars slide in and everything but the fight steps aside */
+#cine { position: fixed; inset: 0; pointer-events: none; overflow: hidden; } #cine i { position: absolute; left: 0; right: 0; height: 11%; background: #06040e; transition: transform .28s ease-out; } #cine i:first-child { top: 0; transform: translateY(-101%); } #cine i:last-child { bottom: 0; transform: translateY(101%); } .cine #cine i { transform: none; } #ui > * { transition: opacity .25s; } .cine #ui > *:not(#big):not(#toasts) { opacity: 0 !important; }
+.cine #big { top: 13%; }

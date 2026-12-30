@@ -6,6 +6,7 @@ const NODE = {
 };
 const BARREL = () => 8 + (TRAITS[me.d.id].barrel || 0), BAG = () => save.tools?.satchel ? 18 : 12, stackOf = k => k === 'barrel' ? 5 : BUILD(k) ? 1 : k === 'shot' ? 30 : 10, nameOf = k => MATS[k]?.[0] || BUILD(k)?.name || k;
 const padTo = (a, n) => { while (a.length < n) a.push(null); return a; };
+const maxOf = id => BUILD(id).many === 1 ? 1e9 : BUILD(id).max || 1;
 const placed = () => { const b = save.put || (save.put = {}); return b[me.d.id] || (b[me.d.id] = []); }, builds = id => placed().reduce((a, o) => a + (o.id === id), 0);
 function bag() { // an older save kept one number for each supply: it all goes in the bag, and what doesn't fit goes in barrels later
   if (!save.inv) { save.inv = []; padTo(save.inv, BAG()); if (save.mat) for (const k in save.mat) { if (MATS[k]) save.mat[k] = stash(save.inv, k, save.mat[k] || 0); else delete save.mat[k]; } } return padTo(save.inv, BAG());
@@ -104,7 +105,7 @@ function settle(o) { // find o a place aboard this ship, on the deck it stood on
 function carryOver() {
   if (!D || D.boarding || !D.grid) return 0; const put = save.put || (save.put = {}), here = placed(), all = []; for (const id in put) if (id !== me.d.id) for (const o of put[id]) if (BUILD(o.id)) all.push([o, id]); if (!all.length) return 0;
   const rank = o => { const i = FIRST.indexOf(o.id); return (i < 0 ? 9 : i) - ((o.inv || []).some(Boolean) ? 9 : 0); }; all.sort((a, b) => rank(a[0]) - rank(b[0])); let n = 0, left = 0;
-  for (const [o, id] of all) { const twice = BUILD(o.id).many !== 1 && here.some(q => q.id === o.id); if (twice ? give(o.id, 1) : !settle(o)) { left++; continue; } put[id].splice(put[id].indexOf(o), 1); n++; }
+  for (const [o, id] of all) { const twice = here.filter(q => q.id === o.id).length >= maxOf(o.id); if (twice ? give(o.id, 1) : !settle(o)) { left++; continue; } put[id].splice(put[id].indexOf(o), 1); n++; }
   for (const id in put) if (id !== me.d.id && !put[id].length) delete put[id]; tally(); crewSync(); keep();
   if (n || left) toast(left ? `${left} THING${left > 1 ? 'S' : ''} DIDN\u2019T FIT AND WAIT${left > 1 ? '' : 'S'} ABOARD YOUR OTHER SHIP` : 'EVERYTHING FROM YOUR OLD SHIP IS ABOARD', left ? 'warn' : 'good', 4); return n;
 }
@@ -116,7 +117,7 @@ function makeGood() {
   syncBuilt(); tally(); crewSync(); keep(1);
 }
 function startBuild(id, from) {
-  closeDrawer(); if (D.boarding) return; if (helm) walkMode(true); if (!onShip(D.x, D.y)) return toast('GO ABOARD YOUR SHIP TO PLACE IT', 'warn', 2.6); if (!from && BUILD(id).many !== 1 && builds(id)) return toast(`YOU ALREADY HAVE A ${BUILD(id).name.toUpperCase()} ABOARD`, 'warn', 2.6);
+  closeDrawer(); if (D.boarding) return; if (helm) walkMode(true); if (!onShip(D.x, D.y)) return toast('GO ABOARD YOUR SHIP TO PLACE IT', 'warn', 2.6); if (!from && builds(id) >= maxOf(id)) return toast(`YOU ALREADY HAVE ${maxOf(id) > 1 ? maxOf(id) : 'A'} ${BUILD(id).name.toUpperCase()} ABOARD`, 'warn', 2.6);
   if (BUILD(id).rail && D.lv) return toast('FISHING LINES CLIP ONTO THE RAIL. TAKE THEM UP ON DECK', 'warn', 3); if (wrongLevel({ id, lv: D.lv || 0 })) return toast(`${BUILD(id).name.toUpperCase()} ${id === 'bunk' ? 'GO' : 'GOES'} ${BUILD(id).at === 'deck' ? 'UP ON DECK. TAKE IT UP THE STAIRS' : 'BELOW DECK. TAKE THE STAIRS DOWN'}`, 'warn', 3.2); if (from) { placed().splice(placed().indexOf(from), 1); syncBuilt(); } const lv = D.lv || 0, B = D.build = { id, lv, x: 0, z: 0, f: from?.f || (D.x < 0 ? -1 : 1), from }; D.path = null; D.goal = null; D.chop = null; tapped = null;
   B.keys = reachKeys(B); B.before = flood(B); const cx = from ? from.x : D.x / PPM, cz = from ? from.z : -D.y / PPM, q = v => Math.round(v * 4) / 4; let best = null, bd = 1e9; for (let r = 0; r <= 9 && !best; r += .5) for (let a = 0; a < (r ? 16 : 1); a++) { const z = q(cz + Math.sin(a / 16 * 6.283) * r), x0 = q(cx + Math.cos(a / 16 * 6.283) * r), x = BUILD(id).rail ? railAt(D.g, x0, z) : x0, d = Math.hypot(x - cx, z - cz); if (d < bd && !why(B, x, z)) { bd = d; best = [x, z]; } } [B.x, B.z] = best || [BUILD(id).rail ? railAt(D.g, cx, q(cz)) : q(cx), q(cz)]; buildTick(); tip('build', 'DRAG IT ABOUT WITH YOUR FINGER. GREEN FITS, RED DOES NOT', 5);
 }
@@ -145,7 +146,7 @@ function dragBuild(e) {
 }
 function endBuild(yes) {
   const B = D.build; if (!B) return; if (yes) { buildTick(); if (!B.ok) return; const o = B.from || { id: B.id, lv: B.lv }; if (!B.from && take(B.id, 1)) { D.build = null; return; } Object.assign(o, { x: B.x, z: B.z, f: B.f, lv: B.lv }); if (BUILD(B.id).rail) o.rail = 1; placed().push(o); sfx('thud'); setTimeout(() => sfx('thud'), 180); toast(B.from ? 'MOVED' : `${BUILD(B.id).name.toUpperCase()} PLACED`, 'good', 1.8); }
-  else if (B.from) placed().push(B.from); D.build = null; syncBuilt(); tally(); crewSync(); keep(); if (yes && !B.from && BUILD(B.id).many === 1 && have(B.id) && B.id !== 'barrel') startBuild(B.id);
+  else if (B.from) placed().push(B.from); D.build = null; syncBuilt(); tally(); crewSync(); keep(); if (yes && !B.from && maxOf(B.id) > builds(B.id) && have(B.id) && B.id !== 'barrel') startBuild(B.id);
 }
 const moveRow = o => { const r = el('div', 'acts2'); r.append(btn('MOVE IT', () => startBuild(o.b.id, o.b), 'brass'), btn('PICK IT UP', () => { if ((o.b.inv || []).some(Boolean)) return toast('EMPTY THE BARREL FIRST', 'warn', 2); if (!roomIn(bag(), o.b.id)) return toast('YOUR BAG IS FULL', 'warn', 2); placed().splice(placed().indexOf(o.b), 1); stash(bag(), o.b.id, 1); if (o.b.id === 'furnace') emptyFurnace(); syncBuilt(); tally(); crewSync(); sfx('thud'); keep(); closeDrawer(); }, 'brass')); return r; };
 function useBuilt(o) {

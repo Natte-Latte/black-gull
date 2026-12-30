@@ -52,7 +52,7 @@ const BUILDS = [
   { id: 'stove', at: 'low', name: 'Galley stove', r: .6, cost: { stone: 8, iron: 2 }, use: 'USE THE STOVE', good: 'Cooks fish into meals that fill the crew.' },
   { id: 'bunk', at: 'low', name: 'Hammocks', r: .65, cost: { wood: 5, cloth: 4 }, many: 1, good: 'Berths for 3 more sailors. Place as many as fit.' },
   { id: 'butt', at: 'deck', name: 'Rain barrel', r: .55, cost: { wood: 8, iron: 2 }, good: 'Collects drinking water, and fills fast in a storm.' },
-  { id: 'line', name: 'Fishing lines', r: .55, rail: 1, cost: { wood: 4, cloth: 5 }, good: 'Clips onto the rail and hangs over the side. Catches a fish now and then while you sail.' },
+  { id: 'line', name: 'Fishing lines', r: .55, rail: 1, max: 4, cost: { wood: 4, cloth: 5 }, good: 'Clips onto the rail and hangs over the side. Catches a fish now and then while you sail. Place up to 4: each one brings in its own.' },
   { id: 'pump', at: 'low', name: 'Bilge pump', r: .55, cost: { wood: 6, iron: 8 }, good: 'Pumps water out by itself, all the time.' },
   { id: 'med', at: 'low', name: 'Medicine chest', r: .5, cost: { wood: 4, cloth: 8 }, good: 'You and your boarders have 25% more health.' },
   { id: 'rack', at: 'low', name: 'Weapon rack', r: .6, cost: { wood: 4, iron: 6 }, good: 'Boarders hit 20% harder.', k: { board: .2 } },
@@ -97,7 +97,7 @@ function lifeTick(dt) {
   if (me.docked) { if (save.fed < 100 || save.wet < 100) { save.fed = Math.min(100, save.fed + dt * 25); save.wet = Math.min(100, save.wet + dt * 25); } }
   else if (at) { const was = hungry(); save.fed = Math.max(0, save.fed - dt * eat * .1); save.wet = Math.max(0, save.wet - dt * eat * .12); if (builds('butt')) save.wet = Math.min(100, save.wet + dt * (w.storms.some(s => Math.hypot(s.x - me.x, s.y - me.y) < s.r) ? 3 : .16));
     if (Math.min(save.fed, save.wet) < 25) once('hungry', save.fed < save.wet ? 'FOOD IS RUNNING LOW. COOK FISH, OR DOCK ANYWHERE' : 'WATER IS RUNNING LOW. DOCK ANYWHERE TO FILL UP', 'warn', 4, 120); if (!was && hungry()) toast('THE CREW IS HUNGRY AND THIRSTY. THEY WORK SLOWER', 'warn', 4);
-    if (builds('line') && me.u > .05 && (me.lineT = (me.lineT ?? 40) - dt) <= 0) { me.lineT = 45; gain('fish', 1, me.x, me.y); } if (mateHas('fish') && (me.mossT = (me.mossT ?? 30) - dt) <= 0) { me.mossT = 30; gain('fish', 1, me.x, me.y); } }
+    if (builds('line') && me.u > .05 && (me.lineT = (me.lineT ?? 40) - dt) <= 0) { me.lineT = 45 / builds('line'); me.lineN = (me.lineN || 0) + 1; me.lineAt = T; gain('fish', 1, me.x, me.y); } if (mateHas('fish') && (me.mossT = (me.mossT ?? 30) - dt) <= 0) { me.mossT = 30; gain('fish', 1, me.x, me.y); } }
   fireTick(dt);
   floodTick(dt);
 }
