@@ -17,6 +17,9 @@ const roomIn = (inv, k) => inv.reduce((a, s) => a + (!s ? stackOf(k) : s.k === k
 // put n of a thing away, topping up stacks first. Gives back what didn't fit
 function stash(inv, k, n) { const m = stackOf(k); for (const s of inv) if (n > 0 && s?.k === k && s.n < m) { const q = Math.min(n, m - s.n); s.n += q; n -= q; } for (let i = 0; i < inv.length && n > 0; i++) if (!inv[i]) { const q = Math.min(n, m); inv[i] = { k, n: q }; n -= q; } return n; }
 const give = (k, n, to = holds()) => { for (const i of to) if (n > 0) n = stash(i, k, n); return n; };
+// what comes out of the furnace: on top of what your bag already holds, else in a barrel that has some, else in an empty barrel, else in your bag. Any gap at all comes last
+const topUp = (inv, k, n) => { const m = stackOf(k); for (const s of inv) if (n > 0 && s?.k === k && s.n < m) { const q = Math.min(n, m - s.n); s.n += q; n -= q; } return n; };
+function putAway(k, n) { const b = casks(); n = topUp(bag(), k, n); for (const c of b) if (n > 0) n = topUp(c, k, n); for (const c of b) if (n > 0 && countIn(c, k)) n = stash(c, k, n); for (const c of b) if (n > 0 && !c.some(Boolean)) n = stash(c, k, n); return give(k, n); }
 function take(k, n) { for (const inv of holds()) for (let i = inv.length - 1; i >= 0 && n > 0; i--) { const s = inv[i]; if (s?.k !== k) continue; const q = Math.min(n, s.n); s.n -= q; n -= q; if (!s.n) inv[i] = null; } return n; }
 const costText = c => Object.entries(c).map(([k, n]) => `${have(k)}/${n} ${MATS[k][0].toLowerCase()}`).join(', '), canPay = c => Object.entries(c).every(([k, n]) => have(k) >= n), pay = c => { for (const k in c) take(k, c[k]); };
 function gain(k, n, x, y) { const got = n - give(k, n); if (x != null) w.fx.push({ k: 'word', x, y, t: 0, life: 1.2, s: got ? `+${got} ${MATS[k][0].toUpperCase()}` : 'NO ROOM', col: got ? '#8fe8a0' : '#ffc23a' }); if (!got) once('full', 'YOUR BAG AND BARRELS ARE FULL', 'warn', 3, 60); return got; }

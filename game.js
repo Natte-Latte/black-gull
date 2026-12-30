@@ -805,7 +805,7 @@ addEventListener('keydown', e => { wake(); const c = e.code; if (c === 'Escape')
   else if (c === 'KeyQ' && helm) fireMe(-1); else if (c === 'KeyE' && helm) fireMe(1); else if (c === 'KeyR' && helm) { const k = Object.keys(SHOTS); save.shot = k[(k.indexOf(shot()) + 1) % 3]; } else if (/^Digit[1-3]$/.test(c) && helm) useAct(fitNow.filter(q => PART(q)?.act)[c.slice(5) - 1]); else if (c === 'KeyX') leaveHelm(); else if ((c === 'Space' || c === 'Enter') && !e.repeat) actFn?.(); else return; e.preventDefault(); });
 addEventListener('keyup', e => { const k = KM[e.code]; if (k) keys[k] = 0; });
 addEventListener('resize', () => { view.size(); if (mapOpen) { sizeMap(); moveMap(mapX, mapY, mapK); drawMap(); } });
-let hiddenAt = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) { hiddenAt = Date.now(); keep(1); AC?.suspend?.(); } else { AC?.resume?.(); last = 0; hiddenAt = 0; } });
+let hiddenAt = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) { hiddenAt = Date.now(); keep(1); AC?.suspend?.(); } else { AC?.resume?.(); last = 0; if (hiddenAt && Date.now() - hiddenAt > 3e4 && !D?.boarding && battleT <= 0) FRESH(); hiddenAt = 0; } });
 addEventListener('pagehide', () => keep(1));
 
 // the world moves in even steps of 1/60 s; the picture shows the moment in between, so nothing judders when the phone's frames come unevenly

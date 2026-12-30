@@ -1,4 +1,9 @@
 /* The loading screen: the Black Gull running home at sunset while the world is made. Drawn once; the movement is all CSS, so it stays smooth while the game works */
+const FRESH = (() => {
+  const v = +(document.currentScript?.src.match(/[?&]v=(\d+)/) || [])[1]; if (!v) return () => {};
+  const look = async late => { try { const q = await fetch('index.html?t=' + Date.now(), { cache: 'no-store' }); if (!q.ok) return; const n = +((await q.text()).match(/load\.js\?v=(\d+)/) || [])[1]; if (!(n > v) || sessionStorage.fresh === String(n) || !late && performance.now() > 7000) return; sessionStorage.fresh = n; location.replace(location.pathname + (/^\?captain\b/.test(location.search) ? '?captain&u=' : '?u=') + n); } catch {} };
+  look(); return () => look(1);
+})();
 const LOAD = (() => {
   const box = document.getElementById('load'), bar = document.getElementById('ldBar'), cap = document.getElementById('ldCap'), t0 = performance.now(), B4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
   const get = (id, w, h) => { const c = document.getElementById(id); c.width = w; c.height = h; const g = c.getContext('2d'); return [g, (col, x, y, a = 1, b = 1) => { g.fillStyle = col; g.fillRect(x, y, a, b); }]; };

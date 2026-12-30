@@ -1,0 +1,4 @@
+// docked, below deck, barrels side by side: the outline must be whole and on top
+(async()=>{const g=await require('./b')({h:852,gl:1});const {E,w,shot}=g;await w(500);
+await E("Object.assign(save,{ship:'brig',fleet:['brig'],seen:9,docked:'cove',hp:999,moved:1,tips:{},inv:[],put:{brig:[...[0,-1.25,-2.5,-5].map(z=>({id:'barrel',x:-3,z,f:-1,lv:1,inv:[]})),{id:'barrel',x:-2.4,z:-3.6,f:-1,lv:1,inv:[]},{id:'furnace',x:-2.75,z:2.4,f:-1,lv:1}]}});{const q=PORT('cove');save.x=q.x;save.y=q.y}keep=()=>{};board();setAshore(true);walkMode(true);GFX.watch=()=>{};D.lv=D.dn=1;D.onSt=0;D.x=-1.7*PPM;D.y=.6*PPM;D.h=D.bl.fl;D.path=null;void 0");await w(1500);
+console.log(await E("$('#act').textContent+' sel '+(D.sel?D.sel.b.id+'@'+D.sel.z:'-')"));await E("$('#toasts').replaceChildren();void 0");await shot('sel2');await g.end()})().catch(e=>{console.log(String(e).slice(0,500));process.exit(1)})

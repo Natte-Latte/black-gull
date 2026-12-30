@@ -1,0 +1,5 @@
+// an old copy of the page finds the new one by itself, once, and keeps the save
+(async()=>{const g=await require('./b')({raw:1});const {p,w,E}=g;const nav=[];p.on('framenavigated',f=>nav.push(f.url().replace(/.*:\d+/,'')));let n=0;await p.route('**/index.html?t=*',r=>{n++;r.fulfill({status:200,contentType:'text/html',body:'<script src="load.js?v=99"></script>'})});
+await w(3500);await E("save.bank=777;keep(1);void 0");nav.length=0;await p.evaluate('sessionStorage.clear()');await p.goto(p.url().split('?')[0]);await w(7000);console.log('went to',nav.join(' then '),'| looked',n,'| bank',await E('save.bank'));
+nav.length=0;await E("sessionStorage.clear();hiddenAt=Date.now()-60000;document.dispatchEvent(new Event('visibilitychange'));void 0");await w(6000);console.log('back after a minute:',nav.join(' then '),'| bank',await E('save.bank'));
+nav.length=0;await p.goto(p.url().split('?')[0]+'?captain');await w(3000);await p.evaluate('sessionStorage.clear()');await p.goto(p.url().split('?')[0]+'?captain');await w(5000);console.log('captain:',nav.join(' then '));await g.end()})().catch(e=>{console.log(String(e).slice(0,500));process.exit(1)})
