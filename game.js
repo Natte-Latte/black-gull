@@ -51,7 +51,7 @@ const keys = { left: 0, right: 0, up: 0, down: 0 };
 function board() { { const p = ISLES.find(q => q.id === save.docked); if (p && isLand(save.x, save.y)) { const s = shoreSpot(p, save.x, save.y); save.x = s.x; save.y = s.y; save.h = dockH(s); } } const d = SHIP(save.ship); me = { x: save.x, y: save.y, h: save.h, u: 0, thr: 0, rud: 0, d, docked: save.docked, hp: 0 }; me.hp = Math.min(save.hp, maxHp()); w.me = me; swapOldUpgrades(); refit(); w.kegs = []; w.loot = []; w.bombs = []; view.cam.x = me.x; view.cam.y = me.y; D = makeDeck(d); setAshore(!!me.docked); walkMode(true); view.cam.z = deckZoom(); view.cam.rot = me.h; makePals(); }
 const turnOf = () => me.d.turn * (has('storm') ? 1.3 : 1) * K('turn');
 const shipR = s => shipPx(s.d) * .4 / me.d.zoom, dockR = () => .3 + shipPx(me.d) / me.d.zoom * .35;
-const deckZoom = () => me.d.zoom * D.g.L * PPM * DS / shipPx(me.d);
+const deckZoom = () => me.d.zoom * D.g.L * PPM * DS / shipPx(me.d) * DECKK; // the world round her drawn a little bigger than her own deck, so she looks smaller in it
 
 /* ---------- words on the screen ---------- */
 function toast(t, cls = '', life = 2.6) { const box = $('#toasts'); while (box.children.length > 2) box.firstChild.remove(); const e = document.createElement('p'); e.className = cls; e.textContent = t; box.append(e); setTimeout(() => e.remove(), life * 1000); return e; }
@@ -229,7 +229,7 @@ function step(dt) {
   lifeTick(dt); if (!helm) walkTick(dt);
   w.target = save.course === 'galleon' ? w.ships.find(s => s.prize && !s.sink) || null : save.course === 'hunt' ? save.hunt && { x: save.hunt.x, y: save.hunt.y, name: 'Treasure X', hunt: 1 } : save.course === 'job' ? save.job && (w.ships.find(s => s.mark && !s.sink) || PORT(save.job.near)) : save.course === 'story' ? storyTarget() : PORT(save.course) || null; if ((save.course === 'galleon' || save.course === 'hunt' || save.course === 'job' || save.course === 'story') && !w.target) save.course = '';
   jobs(); storyTick(); w.who = questWho(); w.now = T;
-  balls(dt); battle(dt); ships(dt); wake_(dt); bergs(dt); storms(dt); rumours(dt); battleT -= dt;
+  balls(dt); battle(dt); ships(dt); wake_(dt); bergs(dt); storms(dt); WX.tick(dt, T); rumours(dt); battleT -= dt;
   w.aim = null; w.lock = null; aimT[-1] = aimT[1] = null;
   if (helm && !me.docked && (w.ships.some(s => !s.sink && !s.looted && !(s.struck && cutDown(s)) && Math.hypot(s.x - me.x, s.y - me.y) < 3.2) || reload[-1] > 0 || reload[1] > 0)) {
     w.aim = [-1, 1].map(side => ({ side, pts: arcPts(side), hot: !!(aimT[side] = arcTarget(side)), dead: dead(side, aimT[side]), load: clamp(1 - reload[side] / reloadMax(), 0, 1) })); w.lock = aimT[1] || aimT[-1];
@@ -443,7 +443,7 @@ function fitOut() {
   drawer('SHIPWRIGHT', kids); reading = true;
 }
 function buy(d) { if (save.bank < d.price || save.fleet.includes(d.id) || !me.docked) return; save.bank -= d.price; save.fleet.push(d.id); sfx('buy'); helmShip(d); big('NEW SHIP!', d.name, 2.4); yard(); }
-function helmShip(d) { D.build = null;  const was = D && !onShip(D.x, D.y) ? D.near?.k || 'yard' : null; save.ship = d.id; me.d = d; refit(); me.hp = save.hp = maxHp(); D = makeDeck(d); setAshore(!!me.docked); if (was && D.ashore) { const dd = D.cove.doors.find(o => o.k === was) || D.cove.doors[1]; D.x = dd.x * PPM; D.y = -dd.z * PPM; D.h = D.cove.gy(dd.x, dd.z); D.armed = true; } walkMode(!helm); view.spr = {}; carryOver(); keep(); }
+function helmShip(d) { D.build = null;  const was = D && !onShip(D.x, D.y) ? D.near?.k || 'yard' : null; save.ship = d.id; me.d = d; refit(); me.hp = save.hp = maxHp(); D = makeDeck(d); setAshore(!!me.docked); if (was && D.ashore) { const dd = D.cove.doors.find(o => o.k === was) || D.cove.doors[1]; D.x = dd.x * PPM; D.y = -dd.z * PPM; D.h = D.cove.gy(dd.x, dd.z); D.armed = true; } walkMode(!helm); if (view.zoom) view.size(true); view.spr = {}; carryOver(); keep(); }
 function closeDrawer() { reading = false; liveView = null; for (const id of ['#menu', '#cove']) $(id).hidden = true; }
 function wrecked() { endRaid();
   closeDrawer(); closeMap();
@@ -841,7 +841,7 @@ function loop(now) {
   const c = view.cam, lead = helm ? 1.4 : 0, z = helm ? me.d.zoom : deckZoom(), rot = helm ? 0 : me.h, q = 1 - Math.exp(-dt * 3); let tx = me.x + Math.sin(me.h) * me.u * lead, ty = me.y - Math.cos(me.h) * me.u * lead;
   const foe = helm && battleT > 0 ? w.lock || nearFoe(1.9) : null; camF[0] = lerp(camF[0], foe ? clamp((foe.x - me.x) * .4, -.55, .55) : 0, dt * 1.6); camF[1] = lerp(camF[1], foe ? clamp((foe.y - me.y) * .4, -.6, .6) : 0, dt * 1.6); if (helm) { tx += camF[0]; ty += camF[1]; }
   if (!helm) { // on foot the view follows you along a long deck, and anywhere ashore
-    const off = !onShip(D.x, D.y), Ls = D.g.L * PPM * DS, Bs = D.g.B * PPM, f = off ? 1 : clamp((Ls - view.H * .45) / Ls, 0, 1), ox = off ? D.x : D.x * clamp((Bs - view.W * .7) / Bs, 0, 1), oy = Math.min((D.y * DS - (D.h || 0) * DC * PPM) * f, D.inCave === 1 ? -D.cove.room.z0 * PPM * DS - D.cove.hq * DC * PPM - view.H * .3 : 1e9), co = Math.cos(c.rot), si = Math.sin(c.rot);
+    const off = !onShip(D.x, D.y), Ls = D.g.L * PPM * DS, Bs = D.g.B * PPM, f = off ? 1 : clamp((Ls - view.H * (view.W > view.H ? .9 : .45)) / Ls, 0, 1), ox = off ? D.x : D.x * clamp((Bs - view.W * .7) / Bs, 0, 1), oy = Math.min((D.y * DS - (D.h || 0) * DC * PPM) * f, D.inCave === 1 ? -D.cove.room.z0 * PPM * DS - D.cove.hq * DC * PPM - view.H * .3 : 1e9), co = Math.cos(c.rot), si = Math.sin(c.rot);
     const B = D.build; if (B && !B.drag) { const q = clamp((Ls - view.H * .3) / Ls, 0, 1); D.camX = lerp(D.camX || 0, 0, Math.min(1, dt * 4)); D.camY = lerp(D.camY || 0, (-B.z * PPM * DS - (B.lv ? D.bl.fl : 0) * DC * PPM) * q, Math.min(1, dt * 4)); } else if (!B) D.camX = lerp(D.camX || 0, ox, Math.min(1, dt * 4)); if (!B) D.camY = lerp(D.camY || 0, oy, Math.min(1, dt * 4)); tx += (D.camX * co - D.camY * si) / c.z; ty += (D.camX * si + D.camY * co) / c.z; }
   c.x = lerp(c.x, tx, helm ? q : 1); c.y = lerp(c.y, ty, helm ? q : 1); c.z = Math.exp(lerp(Math.log(c.z), Math.log(z), q)); c.rot += angDiff(c.rot, rot) * q; if (Math.abs(c.z - z) < .02) c.z = z;
   // the picture leans and lifts with the deck, a little larger than the screen so no edge shows
