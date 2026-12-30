@@ -27,9 +27,17 @@ const SEA = (() => {
     for (const s of WX.fogs) { const d = Math.hypot(s.x - x, s.y - y), f = 1 - smooth01((d - s.r * .5) / (s.r * .7)); if (f > 0) a = Math.min(a, lerp(a, .42, f)); } return a; };
   // the swells: length in metres, how far off the wind, and how tall for their length
   const SWELL = [[38, 0, .9, 1.9], [23, .35, 1, 1.2], [14, -.4, 1, .65], [8.6, .7, 1, .3], [5.3, -.9, 1, .14], [3.2, .2, 1, .06]];
-  S_.paint = (v, w, moored) => { const t0 = performance.now(); S_.draw(v, w, moored); const ms = performance.now() - t0; S_.ms = lerp(S_.ms ?? ms, ms, .03); if (S_.ms > 16 && w.T > 6) S_.on = false; }; // a phone that can't keep up goes back to the chart's own sea
-  S_.draw = (v, w, moored) => {
-    NT = NZ; const field_ = field, S0 = S, clamp_ = clamp, PS = PPM * DECKK; const { W, H, px, cam: c } = v, T = w.T, z = c.z, mpu = z / PS, co = Math.cos(c.rot), si = Math.sin(c.rot);
+  // the sea is worked out at a size the phone can manage: on a big sideways screen at half size or less, scaled up, and coarser still for a while if a frame runs slow. Only if even that is too slow does the chart's own sea take over, until the screen next changes
+  S_.lv = 1; S_.n = 0;
+  S_.reset = () => { S_.on = true; S_.ms = null; S_.lv = 1; S_.n = 0; };
+  S_.paint = (v, w, moored) => { const t0 = performance.now(), base = Math.max(1, Math.ceil(Math.sqrt(v.W * v.H / 72000) - .1)), s = Math.min(4, Math.max(base, S_.lv));
+    if (s === 1) S_.draw(v, w, moored, 1);
+    else { const ow = Math.ceil(v.W / s), oh = Math.ceil(v.H / s); let o = S_.buf; if (!o || o.W !== ow || o.H !== oh) { const cv = document.createElement('canvas'); cv.width = ow; cv.height = oh; const g = cv.getContext('2d'), img = g.createImageData(ow, oh); o = S_.buf = { W: ow, H: oh, cv, g, img, px: new Uint32Array(img.data.buffer), cam: {} }; }
+      const c = v.cam, g = v.g, sm = g.imageSmoothingEnabled; o.cam.x = c.x; o.cam.y = c.y; o.cam.z = c.z / s; o.cam.rot = c.rot; S_.draw(o, w, moored, s); g.imageSmoothingEnabled = false; g.drawImage(o.cv, Math.round((v.W - ow * s) / 2), Math.round((v.H - oh * s) / 2), ow * s, oh * s); g.imageSmoothingEnabled = sm; }
+    const ms = performance.now() - t0; if (++S_.n < 20) return; S_.ms = S_.ms == null ? ms : lerp(S_.ms, ms, .06); if (w.T < 6 || S_.n < 60) return; // the first frames after a change are left out: the browser is still warming up
+    if (S_.ms > 13) { if (s < 4) { S_.lv = s + 1; S_.n = 0; S_.ms = null; } else if (S_.ms > 16) S_.on = false; } else if (s > base && S_.ms * s * s / ((s - 1) * (s - 1)) < 9) { S_.lv = s - 1; S_.n = 0; S_.ms = null; } };
+  S_.draw = (v, w, moored, rs = 1) => {
+    NT = NZ; const field_ = field, S0 = S, clamp_ = clamp, PS = PPM * DECKK / rs; const { W, H, px, cam: c } = v, T = w.T, z = c.z, mpu = z / PS, co = Math.cos(c.rot), si = Math.sin(c.rot);
     const A = S_.strength = lerp(S_.strength, moored ? .3 : S_.rough(w.me.x, w.me.y, T), .02), big = clamp((A - .9) / 1.5, 0, 1), wind = WX.wind;
     // each swell, turned into screen terms: its phase at the top left, and how fast it changes across and down the screen
     const L = []; for (const [lam, off, , amp] of SWELL) { const grow = lam > 20 ? clamp((A - .7) / 1.4, 0, 1.4) : lam > 10 ? clamp(A * .8, .25, 1.3) : clamp(.55 + A * .35, .4, 1.2), a = amp * grow * (moored ? .25 : 1); if (a < .005 || lam < 4 && A > 1.9) continue; const k = 6.2832 / lam, dir = wind + off, kx = Math.sin(dir) * k, ky = -Math.cos(dir) * k, om = Math.sqrt(9.8 * k) * .55,
@@ -42,10 +50,10 @@ const SEA = (() => {
     if (landNear) for (let b = 0; b < GH; b++) for (let a = 0; a < GW; a++) { const sx = a * 4 - W / 2, sy = b * 4 - H / 2, wx = c.x + (sx * co - sy * si) / z, wy = c.y + (sx * si + sy * co) / z; FE[b * GW + a] = field_(wx, wy); SE[b * GW + a] = field_(wx, wy, S0); }
     const lx = -.46, ly = -.50, fw = clamp_((A - 1.05) / 1.3, 0, 1), Wv = Math.sin(wind), Wh = -Math.cos(wind), sWx = (Wv * co + Wh * si) / PS, sWy = (-Wv * si + Wh * co) / PS;
     // a storm's big seas: long crests that come down the wind, each with a steep dark face, a lit top, and, where it breaks, white water spilling down the face and lace left behind on the sea. A crest stands up off the water, so its top is seen a little up the screen from where it stands
-    const bb = clamp_((A - 1.25) / 1.35, 0, 1), bk = bb > .02, LB = 10 + bb * 5, cbT = Math.sqrt(9.8 * LB / 6.2832) * .8 * T, dAd = (-si * Wv + co * Wh) / PS, HP = 9 / LB;
+    const bb = clamp_((A - 1.25) / 1.35, 0, 1), bk = bb > .02, LB = 10 + bb * 5, cbT = Math.sqrt(9.8 * LB / 6.2832) * .8 * T, dAd = (-si * Wv + co * Wh) / PS, HP = 9 / (rs * LB);
     // how hard each crest is breaking along its length, and how the crests bend, worked out once a frame on a coarse grid rather than at every pixel
     let bMin = 1e9, bMax = -1e9, pMin = 1e9, pMax = -1e9; const WQ = S_.wq && S_.wq.length >= GW * GH ? S_.wq : (S_.wq = new Float32Array(GW * GH));
-    if (bk) { for (let b = 0; b < GH; b++) for (let a = 0; a < GW; a++) { const sx = a * 4 - W / 2, sy = b * 4 - H / 2, wx = (c.x + (sx * co - sy * si) / z) * mpu, wy = (c.y + (sx * si + sy * co) / z) * mpu, A_ = wx * Wv + wy * Wh, B_ = wy * Wv - wx * Wh, q = WQ[b * GW + a] = (nzs(B_ * .09 + 7, A_ * .02) - .5) * 1.5, p = (A_ - cbT) / LB + q; if (B_ < bMin) bMin = B_; if (B_ > bMax) bMax = B_; if (p < pMin) pMin = p; if (p > pMax) pMax = p; } }
+    if (bk) { for (let b = 0; b < GH; b++) for (let a = 0; a < GW; a++) { const sx = a * 4 - W / 2, sy = b * 4 - H / 2, wx = (c.x + (sx * co - sy * si) / z) * mpu, wy = (c.y + (sx * si + sy * co) / z) * mpu, A_ = wx * Wv + wy * Wh, B_ = wy * Wv - wx * Wh, q = WQ[b * GW + a] = (nzs(B_ * .22 + 7, A_ * .03) - .5) * 1.1 + (nzs(B_ * .9 + 40, A_ * .08) - .5) * .12, p = (A_ - cbT) / LB + q; if (B_ < bMin) bMin = B_; if (B_ > bMax) bMax = B_; if (p < pMin) pMin = p; if (p > pMax) pMax = p; } }
     const c0 = Math.floor(pMin) - 2, NB = bk ? Math.ceil((bMax - bMin) * 4) + 8 : 1, NC = bk ? Math.floor(pMax) - c0 + 4 : 1, SBT = S_.sbt && S_.sbt.length >= NB * NC ? S_.sbt : (S_.sbt = new Float32Array(NB * NC + 64)), b0 = bMin - 1;
     if (bk) for (let k = 0; k < NC; k++) for (let m = 0; m < NB; m++) { const ci = (c0 + k) & 63; SBT[k * NB + m] = nzs((b0 + m * .25) * .9 + ci * 13.7, ci * 5.3 + T * .12); }
     for (let j = 0; j < H; j++) { const dy = j - H / 2, row = j * W, by = (j & 3) << 2;
@@ -79,9 +87,9 @@ const SEA = (() => {
           for (let it = 0; it < 1; it++) { if (x < fF) { const f = x / fF; hb = 1 - f * f * (3 - 2 * f); } else { const t = (x - fF) / (1 - fF); hb = t * t * (1.6 - .6 * t); } const p2 = p0 + hb * Hh * HP * dAd; ci = Math.floor(p2); x = p2 - ci; }
           const s2 = SBT[clamp_(ci + (x > .5 ? 1 : 0) - c0, 0, NC - 1) * NB + bm], brk = clamp_((s2 - .45) / .15, 0, 1) * clamp_(bb * 1.7, 0, 1);
           if (x < fF) { const f = x / fF; lit -= Hh * (.95 - .55 * f * f) - .06; if (f > .05 && f < .5) gl = clamp_(Math.floor((1 - Math.abs(f - .2) / .3) * Hh * (s2 - .3) * 9 + (rp - .5) * 2 + dth * .4), -1, 3);
-            const run = fF * 1.45 * brk; if (brk > 0 && x < run) { const nf = (nzs(x * LB * .3 - T * 1.3 + (ci & 63) * 9.1, b * 3.2 + (ci & 63) * 3) - .5) * 2 + .5, cov = brk * (1 - x / run); if (nf < cov * 1.05 - .12) fo = cov > .6 && nf < cov - .25 ? 4 : cov > .4 ? 3 : cov > .2 ? 2 : 1; } }
+            const run = fF * 1.25 * brk; if (brk > 0 && x < run) { const nf = nzs(x * LB * .35 - T * 1.3 + (ci & 63) * 9.1, b * 2.2 + (ci & 63) * 3) * .5 + nzs(b * 5.5 + T * .4, x * LB * .9 + 4) * .5, m = brk * (1 - x / run) * .95 - .4 - (nf - .5) * 1.9; if (m > 0) fo = m > .5 ? 3 : m > .28 ? 2 : m > .12 ? 1 : 0; } }
           else { const t = (x - fF) / (1 - fF); lit += Hh * (.5 * smooth01((t - .72) / .28) - .32 * (1 - t) + .08) + .05; }
-          if (brk > .1 && (x < brk * .028 || x > 1 - brk * .022)) fo = Math.max(fo, brk > .45 ? 4 : 3);
+          if (brk > .1 && (x < .045 || x > .955)) { const dd = x < .5 ? x : x - 1, lm = brk * (1 - Math.abs(dd) / .045) - .3 - (nzs(b * 3 + 11 + dd * 60, T * .6 + (ci & 63) * 7) - .5) * 1.8; if (lm > 0) fo = Math.max(fo, lm > .4 ? 3 : lm > .18 ? 2 : 1); }
           else if (x > .5 && fo < 0) { const ah = brk * (x - .5) * 2; if (ah > .05 && rp > .38) { const ln = Math.abs(nzs(wxm * 1.7 + 3, wym * 1.7) - .5); if (ln < ah * .045) fo = ln < ah * .018 && ah > .4 ? 1 : 0; } } }
         const idx = clamp_(Math.floor(lit * 23 + .5 + dth * .3 + shal * 3 + (rp > .8 && lit > .5 ? 2 : 0)), 0, 23), rw = clamp_(Math.round((1.4 + shal * 2.4 - big * 1.3) * 4 - 2 + (rp - .5) * .9), 0, 12);
         let col = gl >= 0 ? GLOW[gl] : TAB[rw][idx];
