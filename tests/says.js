@@ -1,0 +1,8 @@
+// crew talk stays on the deck it is spoken on
+(async()=>{const g=await require('./b')({h:723});const {E,w,shot}=g;await w(500);
+await E("Object.assign(save,{ship:'brig',seen:9,docked:'',hands:19,hp:999,tips:{}});{const q=PORT('cove');save.x=q.x+14;save.y=q.y+6;for(let r=0;isLand(save.x,save.y)&&r<50;r++)save.x+=1}board();w.ships=[];w.storms=[];spawnT=navyT=1e9;keep=()=>{};walkMode(true);globalThis.SS=[];const o=view.say.bind(view);view.say=(s,x,y,z,c,q)=>{if(q?.bubble)SS.push(s);return o(s,x,y,z,c,q)};globalThis.go=l=>{D.lv=D.dn=l;D.onSt=0;D.x=0;D.y=(l?-D.g.hole.z0+3:0)*PPM;D.h=l?D.bl.fl:D.g.lv(-D.y/PPM)};globalThis.talk=t=>{const a=D.crew.find(c=>c.role==='mate'),b=D.crew.find(c=>c.role!=='mate'&&c.role!=='nest');b.lv=1;b.h=D.bl.fl;b.path=null;b.x=8;b.y=D.y;D.says=[{who:a,s:'TOP',t},{who:b,s:'LOW',t}];SS.length=0};void 0");
+for(const l of [0,1]){await E(`go(${l});talk(3);void 0`);await w(500);await shot('say'+l);console.log('deck',l,await E("[...new Set(SS)].join()+' kept '+D.says.map(b=>b.s)"))}
+await E("go(1);D.says=[];mateSay('NEWS');void 0");await w(1500);await E("SS.length=0;go(0);void 0");await w(300);console.log('Quill after coming up:',await E("[...new Set(SS)].join()"));
+// a few minutes on each deck, everything said and where from
+for(const l of [0,1])console.log('live',l,await E(`(()=>{go(${l});D.says=[];const n={};let bad=0;for(let i=0;i<60*240;i++){step(1/60);w.ships=[];const c=D.crew[(i/600|0)%D.crew.length];if(!c.lv===!D.lv&&i%60===0){D.x=c.x;D.y=c.y}for(const b of D.says)if(!b.who.lv===!D.lv)n[b.s]=1;else if(b.who.role!=='mate')bad++}return Object.keys(n).length+' lines, wrong deck '+bad+' | '+Object.keys(n).slice(0,4).join(' / ')})()`));
+await g.end()})().catch(e=>{console.log(String(e).slice(0,600));process.exit(1)})
