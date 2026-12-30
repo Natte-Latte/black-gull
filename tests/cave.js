@@ -1,0 +1,6 @@
+// node cave.js outside|inside|both ids... : pictures of each island's landmark and cave
+(async()=>{const how=process.argv[2]||'both',ids=(process.argv[3]||'skullrock,palmkey').split(',');const g=await require('./b')({h:723,gl:process.argv[4]==='gl'});const {E,p,w,shot}=g;await w(3500);
+for(const id of ids){const ms=await E(`(()=>{Object.assign(save,{ship:'sloop',seen:4,docked:'${id}',course:'${id}',moved:1,tips:{cave:1,ashore:1,ashore2:1,wild:1,town:1,bag:1,build:1}});const q=PORT('${id}');save.x=q.x;save.y=q.y;const t=performance.now();board();dock={p:q,t:9};const c=D.cove;D.x=c.mouth*PPM;D.y=-(c.cliff-7.5)*PPM;D.h=c.hq;D.camX=D.x;D.camY=D.y*DS-c.hq*DC*PPM;$('#toasts').textContent='';return performance.now()-t})()`);
+if(how!=='inside'){await E("D.y=-(D.cove.cliff-3.2)*PPM;void 0");await w(1500);await E("document.querySelector('#ui').style.opacity=0;void 0");await shot('o_'+id)}
+if(how!=='outside'){const m2=await E("(()=>{throughMouth(1);const t=performance.now();view.draw(w);return performance.now()-t})()");console.log(id,'land ms',ms|0,'cave ms',m2|0);await E("{const r=D.cove.room,q=r.rooms["+(process.argv[5]||0)+"];D.x=q[0]*PPM;D.y=-(q[1])*PPM;D.path=null}void 0");await w(1400);await E("document.querySelector('#ui').style.opacity=0;void 0");await shot('i_'+id)}}
+await g.end()})().catch(e=>{console.log(String(e).slice(0,500));process.exit(1)})
