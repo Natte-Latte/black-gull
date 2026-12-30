@@ -48,7 +48,7 @@ const SEA = (() => {
     // the chart's land and shallows, looked up every fourth pixel and blended between
     const GW = (W >> 2) + 2, GH = (H >> 2) + 2, FE = S_.fe && S_.fe.length >= GW * GH ? S_.fe : (S_.fe = new Float32Array(GW * GH)), SE = S_.se && S_.se.length >= GW * GH ? S_.se : (S_.se = new Float32Array(GW * GH));
     if (landNear) for (let b = 0; b < GH; b++) for (let a = 0; a < GW; a++) { const sx = a * 4 - W / 2, sy = b * 4 - H / 2, wx = c.x + (sx * co - sy * si) / z, wy = c.y + (sx * si + sy * co) / z; FE[b * GW + a] = field_(wx, wy); SE[b * GW + a] = field_(wx, wy, S0); }
-    const lx = -.46, ly = -.50, fw = clamp_((A - 1.05) / 1.3, 0, 1), Wv = Math.sin(wind), Wh = -Math.cos(wind), sWx = (Wv * co + Wh * si) / PS, sWy = (-Wv * si + Wh * co) / PS;
+    const lx = -.46, ly = -.50, fw = clamp_((A - 1.05) / 1.3, 0, 1), Wv = Math.sin(wind), Wh = -Math.cos(wind);
     // a storm's big seas: long crests that come down the wind, each with a steep dark face, a lit top, and, where it breaks, white water spilling down the face and lace left behind on the sea. A crest stands up off the water, so its top is seen a little up the screen from where it stands
     const bb = clamp_((A - 1.25) / 1.35, 0, 1), bk = bb > .02, LB = 10 + bb * 5, cbT = Math.sqrt(9.8 * LB / 6.2832) * .8 * T, dAd = (-si * Wv + co * Wh) / PS, HP = 9 / (rs * LB);
     // how hard each crest is breaking along its length, and how the crests bend, worked out once a frame on a coarse grid rather than at every pixel
@@ -95,12 +95,16 @@ const SEA = (() => {
         let col = gl >= 0 ? GLOW[gl] : TAB[rw][idx];
         // white water when the sea gets up: broken crests, and in a gale spray streaking down the wind. Kept soft, never pure white
         if (fo >= 0) col = FOAM[fo]; else if (fw > 0 && cr > .88 && big < .8) { const cap = fw * (1 - big) * smooth01((cr - .88) / .1) * (nzs(wxm * 1.3 + T * .6, wym * 1.3) * 1.6 - .5) + (rp - .5) * .25; if (cap > .34) col = FOAM[cap > .7 ? 2 : cap > .5 ? 1 : 0]; }
-        if (big > .45) { const u = i * sWx + j * sWy, vv = i * sWy - j * sWx; if (nzs(u * 2.6 + T * 6, vv * 20) > .9 - big * .04 + dth * .04 && nzs(u * .4 + T, vv * 1.5 + 11) > .62) col = FOAM[0]; }
+        // the streaks lie on the sea itself, bend with it, come in patches and break up along their length, so none reads as a ruled line
+        if (big > .45 && fo < 0 && gl < 0 && nzs(wxm * .3 + 7, wym * .3 - T * .15) > .56) { const bend = (nzs(wxm * .28 + 60, wym * .28) - .5) * 4, u = wxm * Wv + wym * Wh - T * 1.6, vv = wxm * Wh - wym * Wv + bend; const q = nzs(u * 1.1, vv * 13) * .8 + nzs(u * 4 + 20, vv * 16) * .2; if (q > .83 + dth * .05) col = q > .93 ? FOAM[0] : TAB[rw][Math.min(23, idx + (q > .87 ? 7 : 4))]; }
         // waves running up the beach: a line of foam that rises and slides back, with lace behind it
         if (e > 96) { const run = 121 + Math.sin(T * 1.05 + nzs(wxm * .7, wym * .7) * 7) * 4.5, d = e - run; if (d > -1.6 && d < 1.3) col = FOAM[d > 0 ? 2 : 1]; else if (d > -6 && d < -1.6 && Math.abs(nzs(wxm * 2.4, wym * 2.4) - .5) < .09 + d * .012) col = FOAM[0]; else if (e > 110) col = TAB[12][clamp_(idx + 4, 0, 23)]; }
         px[row + i] = col; } }
     v.g.putImageData(v.img, 0, 0);
   };
+  // if this drawing ever fails, the chart's own sea takes over, never a black screen
+  const paint0 = S_.paint; S_.paint = (v, w, moored) => { try { paint0(v, w, moored); } catch (e) { S_.on = false; S_.dead = true; console.error(e); v.sea(w.T, moored); } };
+  const reset0 = S_.reset; S_.reset = () => { if (!S_.dead) reset0(); };
   return S_;
 })();
 const smooth01 = x => (x = clamp(x, 0, 1), x * x * (3 - 2 * x));
