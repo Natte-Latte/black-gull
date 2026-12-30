@@ -52,7 +52,7 @@ function band(t) {
 }
 function soundTick(speed, thr, m = 'sea') {
   if (!AC || AC.state !== 'running') return; const t = AC.currentTime; if (!wet) reverb(); wantMood = m; if (m === 'battle' && mood !== 'battle' && barI % 4 === 0 && stepI === 0) { mood = 'battle'; formI = 0; barI = 0; }
-  sea.gain.setTargetAtTime(.035 + speed * .1, t, .4); sea.f.frequency.setTargetAtTime(260 + speed * 900, t, .4);
+  const rush = Math.min(1.2, speed); sea.gain.setTargetAtTime(.032 + rush * .03, t, .6); sea.f.frequency.setTargetAtTime(250 + rush * 330, t, .6);
   if (thr && thumpT < t) { thumpT = Math.max(thumpT, t) + 1.6 + Math.random() * 2; noise(thumpT, .3, .03, 600, 'bandpass', 6, 420); }
   if (nextT < t) nextT = t + .05; while (nextT < t + .25) nextT += band(nextT);
 }
