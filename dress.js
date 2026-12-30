@@ -51,7 +51,7 @@ function dressItems(g, items) { for (const id in SEAT) if (g.up[id]) { const o =
 // after you make, fit or win something: the deck is painted again
 function dressDeck() {
   if (!D || D.raid || D.boarding || D.build || !D.sp) return; const up = dress(), k = dressKey(up); if (k === D.dress) return; D.dress = k; const g = D.g; g.up = up; D.items = dressItems(g, D.items.filter(o => o.k !== 'part' && o.k !== 'built')); for (const o of D.items) if (o.k === 'gun') o.spr = itemPix('gun', g, o);
-  D.sp = deckPix(g, D.items); D.mast = {}; me.skin = k ? dressed(me.d, up) : null; ME_LOOK.bag = up.satchel; FOLK.delete(ME_LOOK); SHADED.delete(ME_LOOK); syncBuilt();
+  D.sp = deckPix(g, D.items); D.mast = {}; me.skin = k ? dressed(me.d, up) : null; syncBuilt();
 }
 function partPix(id, s) {
   const p = new Pix(id === 'chaser' || id === 'harpoon' ? 40 : 34, 48, PPM, id === 'chaser' || id === 'harpoon' ? 20 : 17, 34, DP);

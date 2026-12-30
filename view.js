@@ -285,7 +285,6 @@ function folkPix(L, me, dir, f, sit) {
   // arms swing against the legs. Sailors roll their sleeves
   const arm = (x, w, y, k) => { S(coat, x, -12 + u, w, 3 + (me ? 1 : 0) + y, k); if (me) S(L.trim, x, -9 + u + y, w, 1); else S(skin, x, -9 + u + y, w, 1, k - .25); S(skin, x, -8 + u + y, w, 1, k); };
   if (side) { const a = -step * 2; S(coat, -1, -12 + u, 2, 2, -.7); S(coat, -1 + a / 2 | 0, -10 + u, 2, 1, -.7); if (me) S(L.trim, -1 + a, -9 + u, 2, 1); else S(skin, -1 + a, -9 + u, 2, 1, -.3); S(skin, -1 + a, -8 + u, 2, 1); } else { arm(-4, 2, Math.max(0, step), .35); arm(3, 2, Math.max(0, -step), -.9); if (me) { S(L.trim, -4, -12 + u, 2, 1); S(L.trim, 3, -12 + u, 2, 1); } }
-  if (me && L.bag) { const c = '#a8703c', d = '#6a4226'; if (side) { S(d, -1, -12 + u, 1, 5); S(c, 0, -8 + u, 4, 4); S(d, 0, -8 + u, 4, 1); S(BRASS, 1, -6 + u); } else { const s = back ? 1 : -1; for (let i = 0; i < 5; i++) S(d, s * (2 - i), -12 + i + u); S(c, back ? -5 : 3, -8 + u, 4, 4); S(d, back ? -5 : 3, -8 + u, 4, 1); S(BRASS, back ? -4 : 4, -6 + u); } }
   // head
   const y = -18 + u; S(skin, -2, y + 1, 5, 5); S(skin, 2, y + 1, 1, 5, -.8); if (!side) S(skin, -1, y + 5, 3, 1, -.45);
   if (back) { S(hair, -2, y + 1, 5, 4); S(hair, 2, y + 1, 1, 4, -.7); if (h % 3 === 1 || me) { S(hair, 0, y + 5, 1, 2, -.4); S(me ? L.trim : band, 0, y + 5); } }
