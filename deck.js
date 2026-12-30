@@ -5,7 +5,7 @@ const DP = .82, DS = Math.sin(DP), DC = Math.cos(DP), PPM = 10, CELL = 4;
 
 /* ---------- the shape of each ship's deck ---------- */
 function shipGeo(d, bk = 1.3) {
-  const t = Math.max(0, SHIPS.indexOf(d)), L = d.len, B = d.beam * bk, g = { d, t, L, B, dh: d.deck, bh: t < 2 ? .85 : 1.05 };
+  const t = Math.max(0, d.base ? SHIPS.findIndex(q => q.id === d.base) : SHIPS.indexOf(d)), L = d.len, B = d.beam * bk, g = { d, t, L, B, up: d.up, dh: d.deck, bh: t < 2 ? .85 : 1.05 };
   g.qz = t ? -L / 2 + L * (t >= 4 ? .25 : .21) : -1e9; g.qh = t ? (t >= 4 ? 1.45 : 1.15) : 0; // the raised quarterdeck at the stern
   g.fz = t >= 2 ? L / 2 - L * .15 : 1e9; g.fh = t >= 2 ? 1 : 0; // the forecastle at the bow
   g.hw = z => hullW(clamp(z / (L / 2), -1, 1), B); g.iw = z => Math.max(0, g.hw(z) - .34);
@@ -51,7 +51,7 @@ const shade = (v, k) => 0xff000000 | Math.min(255, (v >> 16 & 255) * k) << 16 | 
 const hash = n => { n = Math.imul(n ^ n >>> 15, 0x2c1b3c6d); n = Math.imul(n ^ n >>> 12, 0x297a2d39); return ((n ^ n >>> 15) >>> 0) / 4294967296; };
 // the hull, bulwarks and planking between z = zA and zB
 function drawHull(p, g, zA, zB) {
-  const { L, d, dh, bh } = g, Z = [], N = Math.max(20, Math.round(L * .9)), rail = '#6a4430', inner = '#a8784c', deckC = g.deckC || ['#c89c64', '#d6ac72', '#cfa36a'];
+  const { L, d, dh, bh } = g, Z = [], N = Math.max(20, Math.round(L * .9)), iron = g.up?.plates, rail = '#6a4430', inner = '#a8784c', deckC = g.deckC || ['#c89c64', '#d6ac72', '#cfa36a'];
   for (let i = 0; i <= N; i++) Z.push(-L / 2 + L * i / N); for (const q of [g.qz, g.fz, -.6, .6, ...(g.hole ? [g.hole.z0, g.hole.z1] : [])]) if (q > -L / 2 && q < L / 2) Z.push(q - .002, q + .002);
   const zs = [...new Set(Z.concat([zA, zB]).filter(z => z >= zA - 1e-6 && z <= zB + 1e-6).map(z => Math.round(z * 1e4) / 1e4))].sort((a, b) => a - b);
   for (let i = 0; i < zs.length - 1; i++) {
@@ -59,8 +59,8 @@ function drawHull(p, g, zA, zB) {
     const lk = la === 0 ? 0 : la === g.qh ? 1 : 2;
     for (const s of [-1, 1]) { const q = s < 0 ? 0 : 1;
       if (g.fine) { const n = 5, f = u => 1 + .13 * (1 - u) ** 1.3 + (u > .55 && u < .8 ? .012 : 0), y = u => lerp(-dh, la - .5, u); // the sides swell out below the rail, plank by plank, with a painted stripe along the guns
-        for (let k = 0; k < n; k++) { const u = k / n, v = (k + 1) / n; p.fix = (k === 3 ? 230 : 210) + q; p.quad(k === 3 ? d.band : d.hull, [s * wa * f(u), y(u), a], [s * wb * f(u), y(u), b], [s * wb * f(v), y(v), b], [s * wa * f(v), y(v), a], (s < 0 ? .5 : .24) + k * .07 - (k & 1) * .12); } }
-      else { p.fix = 210 + q; p.quad(d.hull, [s * wa * .84, -dh, a], [s * wb * .84, -dh, b], [s * wb, la - .5, b], [s * wa, la - .5, a], s < 0 ? .62 : .34); }
+        for (let k = 0; k < n; k++) { const u = k / n, v = (k + 1) / n; p.fix = (k === 3 ? 230 : 210) + q; p.quad(k === 3 ? d.band : k === 0 && g.up?.sheath ? '#9a7440' : iron && (k === 1 || k === 2) ? ironed(d) : d.hull, [s * wa * f(u), y(u), a], [s * wb * f(u), y(u), b], [s * wb * f(v), y(v), b], [s * wa * f(v), y(v), a], (s < 0 ? .5 : .24) + k * .07 - (k & 1) * .12); } }
+      else { if (g.up?.sheath) { p.fix = 208 + q; p.quad('#a87e44', [s * wa * .85, -dh, a], [s * wb * .85, -dh, b], [s * wb * .93, -dh * .55, b], [s * wa * .93, -dh * .55, a], s < 0 ? .7 : .42); } p.fix = 210 + q; p.quad(iron ? ironed(d) : d.hull, [s * wa * .84, -dh, a], [s * wb * .84, -dh, b], [s * wb, la - .5, b], [s * wa, la - .5, a], s < 0 ? .62 : .34); }
       p.fix = 212 + q; p.quad(d.band, [s * wa, la - .5, a], [s * wb, la - .5, b], [s * wb, la, b], [s * wa, la, a], s < 0 ? .74 : .42);
       if (s > 0 && Math.abs(m) < .6) continue; // the entry port: a gap in the starboard rail
       p.fix = 214 + q + lk * 6; p.quad(d.hull, [s * wa, la, a], [s * wb, la, b], [s * tb, la + bh, b], [s * ta, la + bh, a], s < 0 ? .68 : .38);
@@ -73,20 +73,20 @@ function drawHull(p, g, zA, zB) {
   if (zA <= -L / 2 + 1e-6) { // the stern, with windows on the bigger ships and a lantern
     if (g.fine) sternPix(p, g, rail); else {
     const z = -L / 2, w = g.hw(z), lz = g.lv(z + .01), top = lz + bh + (g.t >= 3 ? .5 : .2);
-    p.quad(d.hull, [-w * .84, -dh, z], [w * .84, -dh, z], [w, lz - .5, z], [-w, lz - .5, z], .52); p.quad(d.band, [-w, lz - .5, z], [w, lz - .5, z], [w, lz, z], [-w, lz, z], .6);
+    p.quad(iron ? ironed(d) : d.hull, [-w * .84, -dh, z], [w * .84, -dh, z], [w, lz - .5, z], [-w, lz - .5, z], .52); p.quad(d.band, [-w, lz - .5, z], [w, lz - .5, z], [w, lz, z], [-w, lz, z], .6);
     p.quad(d.hull, [-w, lz, z], [w, lz, z], [w * .965, top, z], [-w * .965, top, z], .58); p.quad(rail, [-w * .965, top, z], [w * .965, top, z], [w * .965 - .1, top, z + .3], [-w * .965 + .1, top, z + .3], .9);
     if (g.t >= 2) { const n = g.t >= 4 ? 5 : 3; for (let k = 0; k < n; k++) { const x = (k - (n - 1) / 2) * w * 1.4 / n; box(p, '#3a2a22', x, lz - 1.9, z - .04, .62, .9, .06, 1); box(p, '#ffd27a', x, lz - 1.82, z - .09, .42, .7, .04, 1); } }
     p.bone('#4a3024', [0, top, z + .15], [0, top + 1, z - .25], .06); p.ball('#ffc23a', 0, top + 1, z - .32, .2); p.ball('#ffe8a8', 0, top + .98, z - .38, .1, .1, 1);
   } }
-  if (g.fine) trimPix(p, g, zA, zB);
+  if (g.fine) { trimPix(p, g, zA, zB); if (g.up) dressTrim(p, g, zA, zB); }
   if (zB >= L / 2 - 1e-6) { const lz = g.lv(L / 2 - .1); if (g.fine) { for (const s of [-1, 1]) p.bone('#3a2a22', [s * .9, lz + bh, L / 2 - 2.6], [0, lz + 2, L / 2 + L * .15], .04); for (const f of [.05, .1]) p.bone('#d8c090', [0, lz + .5 + f * 9, L / 2 + L * f], [0, lz + .56 + f * 9, L / 2 + L * f + .3], .26); } p.bone('#6a4430', [0, lz + .5, L / 2 - 1.5], [0, lz + 2.3, L / 2 + L * .2], .22, .12); p.ball('#ffc23a', 0, lz - .2, L / 2 + .15, .32); }
 }
 // the carved stern: rows of lit windows in gold frames, a name board, the rudder and lanterns
 function sternPix(p, g, rail) {
   const { L, d, dh, bh, t } = g, z = -L / 2, w = g.hw(z), lz = g.lv(z + .01), top = lz + bh + (t >= 3 ? .55 : .25), gold = '#e0a83a', F = (x, y, wd, h, col, l, k = 1) => { p.part(); p.quad(col, [x - wd / 2, y, z - .05 * k], [x + wd / 2, y, z - .05 * k], [x + wd / 2, y + h, z - .05 * k], [x - wd / 2, y + h, z - .05 * k], l); }, wat = y => w * (1 + .13 * clamp((lz - .5 - y) / (lz - .5 + dh), 0, 1) ** 1.3);
-  const n = Math.max(5, Math.round((lz - .5 + dh) / .5)); for (let k = 0; k < n; k++) { const y0 = lerp(-dh, lz - .5, k / n), y1 = lerp(-dh, lz - .5, (k + 1) / n), a = wat(y0) * (k ? 1 : .8), b = wat(y1); p.fix = 206; p.quad(d.hull, [-a, y0, z], [a, y0, z], [b, y1, z], [-b, y1, z], .42 + (k & 1) * .13); }
+  const n = Math.max(5, Math.round((lz - .5 + dh) / .5)); for (let k = 0; k < n; k++) { const y0 = lerp(-dh, lz - .5, k / n), y1 = lerp(-dh, lz - .5, (k + 1) / n), a = wat(y0) * (k ? 1 : .8), b = wat(y1); p.fix = 206; p.quad(g.up?.plates && k > 0 && k < n * .6 ? ironed(d) : d.hull, [-a, y0, z], [a, y0, z], [b, y1, z], [-b, y1, z], .42 + (k & 1) * .13); }
   p.fix = 207; p.quad(d.band, [-w * 1.01, lz - .5, z], [w * 1.01, lz - .5, z], [w * 1.01, lz - .12, z], [-w * 1.01, lz - .12, z], .62); p.fix = 206; p.quad(d.hull, [-w, lz - .12, z], [w, lz - .12, z], [w * .97, top, z], [-w * .97, top, z], .58); p.fix = 0;
-  box(p, '#4a3024', 0, -dh, z - .2, .3, dh + lz - .9, .3, 1); // the rudder
+  box(p, '#4a3024', 0, -dh, z - .2, .3, dh + lz - .9, .3, 1); if (g.up?.rudder) { box(p, '#5a4030', 0, -dh, z - .24, .62, dh + lz - .9, .3, 1); for (const u of [.12, .42, .72, .94]) { const y = -dh + (dh + lz - .9) * u; box(p, '#828b9c', 0, y - .08, z - .28, .74, .16, .34, 1); for (const s of [-1, 1]) p.ball('#b4bcc8', s * .27, y, z - .48, .06, .06, 1); } } // the rudder, bound in iron once you make the bands
   const rows = t >= 4 ? 2 : 1, cnt = t >= 5 ? 6 : t >= 2 ? 4 : 2, sp = w * 1.66 / cnt; for (let r = 0; r < rows; r++) { const y = lz - 1.85 - r * 1.55; if (y < -dh + .4) continue; for (let k = 0; k < cnt; k++) { const x = (k - (cnt - 1) / 2) * sp; F(x, y, sp * .82, 1.12, '#2a1c18', .3); F(x, y + .1, sp * .62, .86, '#ffcf6a', 1, 2); F(x, y + .1, .1, .86, '#6a4430', .6, 3); F(x, y + .48, sp * .62, .1, '#6a4430', .6, 3); } F(0, y - .16, w * 1.8, .14, gold, .9, 3); F(0, y + 1.14, w * 1.84, .14, gold, .9, 3); }
   F(0, lz + .02, w * 1.5, .5, '#2a1c18', .3, 1); for (let x = -w * .62; x <= w * .62; x += .5) F(x, lz + .15, .26, .24, gold, .95, 2); // the name in gilded letters, too small to read
   for (const s of [-1, 1]) { p.bone(gold, [s * w * 1.0, lz - 1.9, z - .08], [s * w * .95, top + .1, z - .08], .13, .1); p.ball(gold, s * w * .95, top + .22, z, .2); }
@@ -96,7 +96,7 @@ function sternPix(p, g, rail) {
 // timber heads, belaying pins and coiled lines along the rails, and gunports with their lids up
 function trimPix(p, g, zA, zB) {
   const { L, d, bh } = g; let i = 0; for (let z = -L / 2 + 1; z < L / 2 - 1.6; z += 1.1, i++) { if (z < zA || z > zB || g.hw(z) < 1) continue; const h = g.lv(z), w = g.hw(z) * .965; for (const s of [-1, 1]) { if (s > 0 && Math.abs(z) < 1) continue; box(p, '#7e5636', s * (w - .36), h, z, .16, bh, .2, 1); if (i % 3 === 1) p.ball('#d8c090', s * (w - .46), h + bh * .62, z, .17, .26, .72); else p.bone('#e0b070', [s * (w - .16), h + bh, z + .5], [s * (w - .16), h + bh + .26, z + .5], .05); } }
-  for (const z of g.ports || []) if (z >= zA && z <= zB) for (const s of [-1, 1]) { const w = g.hw(z); box(p, '#1e1620', s * w * 1.05, -1.15, z, .3, .6, .7, 1); p.bone('#5e6070', [s * w, -.7, z], [s * (w + 1), -.68, z], .2, .15); p.bone('#7e8296', [s * (w + .9), -.68, z], [s * (w + 1.02), -.68, z], .19); p.ball('#14101a', s * (w + 1.08), -.68, z, .08, .08, .1); }
+  for (const z of g.ports || []) if (z >= zA && z <= zB) for (const s of [-1, 1]) { const w = g.hw(z); box(p, '#1e1620', s * w * 1.05, -1.15, z, .3, .6, .7, 1); const U = g.up || 0, l = U.long ? 1.5 : U.carron ? .8 : 1, r = U.carron ? .32 : .2, c = U.long ? ['#5e6070', '#b98f4a'] : U.carron ? ['#3a3e4e', '#7f8a9c'] : ['#5e6070', '#7e8296']; for (const y of U.double ? [-.42, -1.02] : [-.7]) { p.bone(c[0], [s * w, y, z], [s * (w + l), y + .02, z], r, r * .76); p.bone(c[1], [s * (w + l - .1), y + .02, z], [s * (w + l + .02), y + .02, z], r * .95); p.ball('#14101a', s * (w + l + .08), y + .02, z, r * .4, r * .4, .1); } }
 }
 function drawStairs(p, g) {
   if (g.t) { const { qz, qh } = g; p.tv = 4; for (let k = 0; k < 4; k++) box(p, '#c39a66', 0, 0, qz + (k + .5) * .35, 1.9, qh * (4 - k) / 5, .35, 1); p.tv = 0; for (const s of [-1, 1]) p.bone('#6a4430', [s, qh + .85, qz - .05], [s, .8, qz + 1.4], .07); }
@@ -139,7 +139,7 @@ function deckPix(g, items) {
 function itemPix(k, g, o, st = 0) {
   const P = (w, h, oy) => new Pix(w, h, PPM, w / 2, oy, DP);
   if (k === 'mast') { // st: 0 sails furled, 1 half sail, 2 full sail
-    const { B } = g, Hm = g.mastH, w = Math.ceil(B * PPM * 1.12 + 30), hh = Math.ceil(Hm * DC * PPM + 74), p = P(w, hh, hh - 22), r = .24 + g.t * .025, yard = Hm * .64, top = Hm * .8, tg = Hm * .97, ya = B * .5, hw = g.hw(o.z), sail = g.d.sail, wood = '#8a5a38', gold = '#c8963a';
+    const { B } = g, Hm = g.mastH, U = g.up || {}, w = Math.ceil(B * PPM * (U.studding ? 1.75 : 1.12) + 30), hh = Math.ceil(Hm * DC * PPM + 74), p = P(w, hh, hh - 22), r = .24 + g.t * .025, yard = Hm * .64, top = Hm * .8, tg = Hm * .97, ya = B * .5, hw = g.hw(o.z), sail = sailCol(g.d, U), wood = '#8a5a38', gold = '#c8963a';
     // the shrouds, with rope ladders woven between them
     for (const s of [-1, 1]) { const S = [-.9, -1.7, -2.5], f = (q, u) => [s * lerp(hw - .1, .45, u), lerp(g.bh, top, u), lerp(S[q], -.1, u)]; for (let q = 0; q < 3; q++) p.bone('#2e221e', f(q, 0), f(q, 1), .04); for (let u = .06; u < .9; u += .075) p.bone('#5a4636', f(0, u), f(2, u), .025); for (let q = 0; q < 3; q++) p.ball('#3a2a22', ...f(q, .02), .13); }
     box(p, '#5a3a26', 0, 0, 0, 1.2, .3, 1.2, 1); for (let i = -1; i <= 1; i++) for (const s of [-1, 1]) p.bone('#d8b070', [s * .62, .3, i * .35], [s * .62, .62, i * .35], .05);
@@ -148,18 +148,21 @@ function itemPix(k, g, o, st = 0) {
     p.ball('#7a5238', 0, top, 0, .95, .95 * DS, .8); for (let i = 0; i < 9; i++) { const t0 = i / 9 * 6.283, t1 = (i + 1) / 9 * 6.283, q = t => [Math.cos(t) * .95, top + .62, Math.sin(t) * .95]; p.bone('#5a3a26', [Math.cos(t0) * .9, top, Math.sin(t0) * .9], q(t0), .05); p.bone('#a8703c', q(t0), q(t1), .06); }
     // canvas that fills with wind: cut from strips, round in the middle, light where it faces the sun
     const cloth = (y0, y1, half, bel, zy) => { const N = 14, M = 9, q = (i, j) => { const u = i / N * 2 - 1, v = j / M; return [u * half * (1 + .07 * v - .05 * Math.sin(v * 3.14)), lerp(y0, y1, v) + (v > .5 ? (v - .5) * u * u * -.5 + (v - .5) * .5 : 0), zy + bel * Math.sin(v * 2.5 + .12) * (1 - u * u * .72)]; };
-      p.fix = 220 + (zy > 0 ? 1 : 0); for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { const u = (i + .5) / N * 2 - 1, v = (j + .5) / M; p.quad(sail, q(i, j), q(i + 1, j), q(i + 1, j + 1), q(i, j + 1), clamp(.93 - u * .16 - Math.abs(u) ** 3 * .16 - (v - .3) ** 2 * .75 - (i & 1) * .055, .2, 1)); } p.fix = 0;
-      for (const v of [1 / 3, 2 / 3]) for (let i = 1; i < N; i++) { const a = q(i, Math.round(v * M)); p.bone('#a8906a', [a[0], a[1], a[2] - .08], [a[0], a[1] - .26, a[2] - .08], .035); } for (let i = 0; i < N; i++) { const a = q(i, M), b = q(i + 1, M); p.bone('#a8906a', a, b, .055); } for (const i of [0, N]) p.bone('#3a2a22', q(i, M), [Math.sign(i - 1) * (hw - .2), g.bh, zy - 1.2], .03); };
+      p.fix = 220 + (zy > 0 ? 1 : 0); for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { const u = (i + .5) / N * 2 - 1, v = (j + .5) / M; p.quad(U.storm && j % 4 === 2 ? '#bd9d70' : U.sailcloth && (!i || i === N - 1 || j === M - 1) ? '#c9ae7c' : sail, q(i, j), q(i + 1, j), q(i + 1, j + 1), q(i, j + 1), clamp(.93 - u * .16 - Math.abs(u) ** 3 * .16 - (v - .3) ** 2 * .75 - (i & 1) * .055, .2, 1)); } p.fix = 0;
+      for (const v of [1 / 3, 2 / 3]) for (let i = 1; i < N; i++) { const a = q(i, Math.round(v * M)); p.bone('#a8906a', [a[0], a[1], a[2] - .08], [a[0], a[1] - .26, a[2] - .08], .035); } for (let i = 0; i < N; i++) { const a = q(i, M), b = q(i + 1, M); p.bone('#a8906a', a, b, .055); } if (U.sailcloth) for (const i of [4, 10]) for (let j = 0; j < M; j++) { const a = q(i, j + .15), b = q(i, j + .75); for (const o of [-.07, .09]) p.bone('#a07c50', [a[0] + o, a[1], a[2] - .1], [b[0] + o, b[1], b[2] - .1], .035); } for (const i of [0, N]) p.bone('#3a2a22', q(i, M), [Math.sign(i - 1) * (hw - .2), g.bh, zy - 1.2], .03); };
     // furled: the sail gathered along the yard and tied
     const furl = (y, half, rr) => { const n = 12; for (let i = 0; i < n; i++) { const a = (i / n * 2 - 1) * half, b = ((i + 1) / n * 2 - 1) * half, m = 1 - Math.abs((i + .5) / n * 2 - 1) * .35; p.fix = 222; p.bone(sail, [a, y - .16, -.16], [b, y - .16, -.16], rr * m); p.fix = 0; if (i) p.bone('#7a5c3c', [a, y + .1, -.3], [a, y - .16 - rr * m, -.34], .05); } };
-    if (st) { const low = yard - (yard - 1.9) * (st === 1 ? .42 : .68); cloth(yard - .1, low, ya * .95, st === 2 ? 1.5 : .8, .05); cloth(tg - .1, top + .55, ya * .66, st === 2 ? .9 : .5, -.01); } else { furl(yard, ya * .92, .3); furl(tg, ya * .62, .2); }
+    if (st) { const low = yard - (yard - 1.9) * (st === 1 ? .42 : .68); cloth(yard - .1, low, ya * .95, st === 2 ? 1.5 : .8, .05); cloth(tg - .1, top + .55, ya * .66, st === 2 ? .9 : .5, -.01); } else { furl(yard, ya * .92, .3); furl(tg, ya * .62, .2); if (U.sailcloth) for (const [y, h, r] of [[yard, ya * .92, .32], [tg, ya * .62, .22]]) for (const s of [-.8, -.45, .45, .8]) p.bone('#b8935c', [s * h, y - .16, -.18], [s * h + .16, y - .16, -.18], r); }
+    if (U.studding) for (const s of [-1, 1]) { p.bone('#6a4430', [s * ya * .8, yard + .12, -.14], [s * ya * 1.6, yard + .2, -.14], .08); p.ball(gold, s * ya * 1.6, yard + .2, -.14, .11); if (st) { p.fix = 226; p.quad(sail, [s * ya * 1.04, yard, 0], [s * ya * 1.55, yard + .1, 0], [s * ya * 1.58, yard - (yard - 1.9) * .55, .7], [s * ya * 1.08, yard - (yard - 1.9) * .6, .8], .9); p.fix = 0; } else p.bone(sail, [s * ya * .95, yard - .02, -.2], [s * ya * 1.5, yard + .05, -.2], .17); }
     for (const [y, h] of [[yard, ya], [tg, ya * .72]]) { p.bone('#6a4430', [0, y, -.12], [-h, y, -.12], .15, .08); p.bone('#6a4430', [0, y, -.12], [h, y, -.12], .15, .08); for (const s of [-1, 1]) { p.ball(gold, s * h, y, -.12, .11); p.bone('#2e221e', [0, Math.min(Hm, y + 1.5), 0], [s * h * .9, y + .1, -.1], .028); } }
     if (o.i === (g.masts.length === 3 ? 1 : 0)) { for (let i = 0; i < 7; i++) { const f = i => [i * .32, Hm + .95 + Math.sin(i * 1.1) * .1, 0], a = f(i), b = f(i + 1); p.fix = 224; p.quad('#1a1422', a, b, [b[0], b[1] - 1.25, 0], [a[0], a[1] - 1.25, 0], .35 + (i % 3) * .16); } p.fix = 0; p.bone(wood, [0, Hm, .1], [0, Hm + 1.1, .1], .08); p.ball('#f4f4f4', 1.1, Hm + .42, -.1, .3, .27, .95); p.bone('#f4f4f4', [.7, Hm + .02, -.1], [1.5, Hm + .16, -.1], .06); }
     return p.done();
   }
   if (k === 'gun') { const p = P(50, 40, 27), s = o.side, X = x => s * x; // iron barrel with bands, stepped carriage, trucks, tackle and a rack of shot
-    for (const b of [-1, 1]) { box(p, '#8a5630', X(-.15), .16, b * .3, 1.25, .26, .16, 1); box(p, '#8a5630', X(.05), .42, b * .3, .8, .16, .16, 1); for (const a of [-.62, .3]) { p.ball('#3a2620', X(a), .18, b * .44, .2, .2, .45); p.ball('#c8963a', X(a), .18, b * .44 - .1, .07, .07, .9); } } box(p, '#6a4226', X(-.15), .16, 0, 1.1, .1, .5, 1);
-    p.bone('#5e6070', [X(-.62), .66, 0], [X(1.15), .72, 0], .25, .16); for (const [a, r] of [[-.55, .29], [-.1, .26], [.45, .22], [1.12, .2]]) p.bone('#7e8296', [X(a), .67, 0], [X(a + .08), .67, 0], r); p.ball('#5e6070', X(-.78), .66, 0, .13); p.ball('#14101a', X(1.22), .72, 0, .1, .1, .1);
+    for (const b of [-1, 1]) { box(p, '#8a5630', X(-.15), .16, b * .3, 1.25, .26, .16, 1); box(p, g.up?.sleeves ? '#b98a48' : '#8a5630', X(.05), .42, b * .3, .8, .16, .16, 1); for (const a of [-.62, .3]) { p.ball('#3a2620', X(a), .18, b * .44, .2, .2, .45); p.ball('#c8963a', X(a), .18, b * .44 - .1, .07, .07, .9); } } box(p, '#6a4226', X(-.15), .16, 0, 1.1, .1, .5, 1);
+    const U = g.up || 0, l = U.long ? 1.6 : U.carron ? .8 : 1.15, th = U.carron ? 1.5 : 1, bar = U.long ? '#5e6070' : U.carron ? '#3a3e4e' : '#5e6070', ring = U.long ? '#b98f4a' : U.carron ? '#8a94a6' : '#7e8296'; // long nines are slim and brass, carronades short and fat, a double battery has two barrels
+    for (const [y, z] of U.double ? [[.62, -.2], [.62, .2], [.98, 0]] : [[.66, 0]]) { const k = U.double ? .78 : th; p.bone(bar, [X(-.62), y, z], [X(l), y + .06, z], .25 * k, .16 * k); for (const [u, r] of [[0, .29], [.3, .26], [.6, .22], [.98, .2]]) { const a = lerp(-.55, l, u); p.bone(ring, [X(a), y + .01, z], [X(a + .08), y + .01, z], r * k); } p.ball(bar, X(-.78), y, z, .13 * k); p.ball('#14101a', X(l + .07), y + .06, z, .1 * k, .1 * k, .1); }
+    if (U.glass) { const y = .66 + .3 * th + (U.double ? .34 : 0); p.bone('#8a6420', [X(-.3), y - .1, 0], [X(-.3), y + .16, 0], .05); p.bone(BRASS, [X(-.55), y + .2, 0], [X(.2), y + .22, 0], .1, .13); p.ball('#bfe8ff', X(.24), y + .22, 0, .1, .1, 1); }
     for (const b of [-1, 1]) p.bone('#d8c090', [X(-.5), .5, b * .3], [X(.95), .55, b * .85], .045); for (let i = 0; i < 4; i++) p.ball('#3a3a48', X(-.95 + (i & 1) * .24), .12, -.75 + (i >> 1) * -.22, .13); return p.done(); }
   if (k === 'wheel') { const p = P(40, 48, 38), c = [0, 1.25, -.12], R = .62, a = st; box(p, '#6a4430', 0, 0, 0, .34, 1.05, .3, 1); box(p, '#5a3a26', 0, 0, 0, .6, .18, .6, 1);
     for (let i = 0; i < 18; i++) { const t0 = i / 18 * 6.2832, t1 = (i + 1) / 18 * 6.2832; p.bone('#8a5a34', [Math.cos(t0) * R, c[1] + Math.sin(t0) * R, c[2]], [Math.cos(t1) * R, c[1] + Math.sin(t1) * R, c[2]], .07); }
@@ -444,11 +447,12 @@ function seaPix(d, yaw, px, flag = '#1a1422', st = 2, roll = 0, pitch = 0) {
   const sail = d.sail, ya = B * 1.2, br = .32, c = Math.cos(br), sn = Math.sin(br); // yards braced round, so the sails catch the light from the side too
   g.masts.forEach((z, i) => { const h = Hm * (i === 1 || g.masts.length === 1 ? 1 : .88), yard = h * .62, top = h * .95, R = (x, y, dz) => [x * c + dz * sn, y, z - x * sn + dz * c];
     p.bone('#6a4430', [0, 0, z], [0, h, z], Math.max(.18, B * .025));
-    if (st) { const low = st === 1 ? yard * .6 : .9, bel = B * (st === 2 ? .62 : .36); for (const s of [-1, 1]) { for (const [y0, y1, hf, bl] of [[yard, low, ya, bel * 1.15], [top, yard + .5, ya * .74, bel * .8]]) { const q = (i, j) => { const u = i / 4 * s, v = j / 4; return R(u * hf * (1 + .04 * v), lerp(y0, y1, v) + (v > .9 ? .5 * (1 - u * u) : 0), bl * Math.sin(v * 2.5 + .15) * (1 - u * u * .7)); }; for (let j = 0; j < 4; j++) for (let k = 0; k < 4; k++) { p.fix = 225 + (s > 0 ? 1 : 0); p.quad(sail, q(k, j), q(k + 1, j), q(k + 1, j + 1), q(k, j + 1), (s < 0 ? .94 : .72) - Math.abs(j - 1.2) * .07 - k * .03); } p.fix = 0; } } }
-    else { p.bone(sail, R(-ya * .9, yard, 0), R(ya * .9, yard, 0), .3); p.bone(sail, R(-ya * .65, top, 0), R(ya * .65, top, 0), .22); }
+    if (st) { const low = st === 1 ? yard * .6 : .9, bel = B * (st === 2 ? .62 : .36); for (const s of [-1, 1]) { for (const [y0, y1, hf, bl] of [[yard, low, ya, bel * 1.15], [top, yard + .5, ya * .74, bel * .8]]) { const q = (i, j) => { const u = i / 4 * s, v = j / 4; return R(u * hf * (1 + .04 * v), lerp(y0, y1, v) + (v > .9 ? .5 * (1 - u * u) : 0), bl * Math.sin(v * 2.5 + .15) * (1 - u * u * .7)); }; for (let j = 0; j < 4; j++) for (let k = 0; k < 4; k++) { p.fix = 225 + (s > 0 ? 1 : 0); p.quad(g.up?.sailcloth && j === 3 ? '#c9a46a' : g.up?.storm && j === 1 ? '#b8976a' : sail, q(k, j), q(k + 1, j), q(k + 1, j + 1), q(k, j + 1), (s < 0 ? .94 : .72) - Math.abs(j - 1.2) * .07 - k * .03); } p.fix = 0; } } }
+    if (st && g.up?.studding) for (const s of [-1, 1]) { p.fix = 228; p.quad(sail, R(s * ya * 1.04, yard, .1), R(s * ya * 1.55, yard + .4, .1), R(s * ya * 1.6, yard * .5, .9), R(s * ya * 1.06, yard * .45, 1), .95); p.fix = 0; p.bone('#5a3a26', R(s * ya, yard, 0), R(s * ya * 1.6, yard + .4, 0), .09); }
+    if (!st) { p.bone(sail, R(-ya * .9, yard, 0), R(ya * .9, yard, 0), .3); p.bone(sail, R(-ya * .65, top, 0), R(ya * .65, top, 0), .22); }
     p.bone('#5a3a26', R(-ya, yard, -.05), R(ya, yard, -.05), .09); p.bone('#5a3a26', R(-ya * .74, top, -.05), R(ya * .74, top, -.05), .07);
     if (i === (g.masts.length === 3 ? 1 : 0)) p.quad(flag, [0, h + .1, z], [0, h + .1, z - B * .7], [0, h - 1.3, z - B * .65], [0, h - 1.2, z], .4); });
-  if (d.ram) p.bone('#9aa0b0', [0, .4, L / 2 - .5], [0, .1, L / 2 + L * .11], B * .16, .1); if (d.fig) p.ball(d.fig, 0, g.lv(L / 2) + .5, L / 2 + .6, Math.max(.8, B * .13)); // the ram and the figurehead
+  if (g.up) dressSea(p, g);
   if (st) p.tri(sail, [0, Hm * .75, g.masts[0] + .4], [0, g.lv(L / 2) + 1.6, L / 2 + L * .19], [0, g.lv(L / 2) + 1, g.masts[0] + 1], .8); // the jib
   const out = p.done('soft'); out.ppm = ppm; return weather(out);
 }

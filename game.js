@@ -28,7 +28,7 @@ const PARTS = [
 function gear() { const g = save.gear || (save.gear = { own: [], fit: {} }); return g; }
 const fitted = () => { const g = gear(), on = SLOTS.map(([k]) => g.fit[k]).filter(Boolean).slice(0, mounts()); if (g.fit.figure) on.push(g.fit.figure); return on; };
 let fitNow = []; const has = id => fitNow.includes(id);
-function refit() { fitNow = fitted(); tally(); me.skin = has('black') || fitNow.some(q => ['ram', 'mermaid', 'lion', 'sun', 'gull'].includes(q)) ? { ...me.d, id: me.d.id + '+' + fitNow.filter(q => ['black', 'ram', 'mermaid', 'lion', 'sun', 'gull'].includes(q)).join(''), sail: has('black') ? '#3a3442' : me.d.sail, ram: has('ram'), fig: { mermaid: '#5ebcbc', lion: '#d9a03a', sun: '#ffd24a', gull: '#2a2630' }[gear().fit.figure] } : null; }
+function refit() { fitNow = fitted(); tally(); { const s = dressed(me.d); me.skin = s === me.d ? null : s; } dressDeck(); }
 function winPart(id) { const g = gear(); if (g.own.includes(id)) return; g.own.push(id); if (!g.fit.figure) g.fit.figure = id; refit(); keep(); setTimeout(() => { big('NEW FIGUREHEAD!', `${PART(id).name}. ${PART(id).good}`, 4); sfx('buy'); }, 2600); }
 // the old star upgrades are paid back in full
 function swapOldUpgrades() { const o = save.up || {}; let back = 0; for (const k in o) for (let i = 0; i < o[k]; i++) back += [1000, 3500, 9000][i] || 0; save.up = {}; if (back) { save.bank += back; setTimeout(() => toast(`THE SHIPWRIGHT HAS NEW PARTS. YOUR OLD UPGRADES WERE PAID BACK: ${gp(back).toUpperCase()}`, 'good', 6), 3200); } }
@@ -69,9 +69,9 @@ const CREW_TALK = ['Wind’s freshening, captain.', 'We’d follow you anywhere,
 const TALK_TOWN = ['Fine weather for trade, captain.', 'Every town pays a different price for each cargo.', 'Sugar is cheap where they grow it.', 'Silk and spices fetch a fortune anywhere.', 'The governor forgives a lot, for a price.', 'They say the tavern keeper sells treasure maps.', 'Pirates? Here? I never saw any.', 'Our fort has twenty guns. Behave yourself.'];
 const TALK = ['Merchant brigs carry the fattest purses.', 'Bank yer gold before ye chase more.', 'Saw a navy frigate off Nassau. Mind yerself.', 'Treasure galleons run between the Spanish towns.', 'Bigger ship, bigger hold, captain.', 'Wait till they sit in the gold band, then fire!', 'The rum here is half seawater.', 'Chain shot for the sails, lad. Then lay alongside and board.', 'The shipwright has a fine brigantine, if ye have the gold.', 'Stay out of range of the town forts.', 'Storms blow in from the east. Hold yer course.', 'Fair winds, captain!'];
 function makeDeck(d, foe) {
-  const g = shipGeo(d), items = deckItems(g, foe);
-  for (const o of items) { o.px = o.x * PPM; o.y = -o.z * PPM; o.h = g.lv(o.z); if (!['mast', 'wheel', 'chest'].includes(o.k)) o.spr = itemPix(o.k, g, o); }
-  const nd = { g, d, items, sp: deckPix(g, items), scenes: {}, cove: coveGeo(g), coveSpr: null, sceneId: '', mast: {}, wheelF: {}, chestF: {}, x: 1.6 * PPM, y: .5 * PPM, h: 0, dir: 0, v: 0, armed: true, near: null, ashore: false, path: null, goal: null, crew: [], npcs: [], tap: null, says: [], sails: 0 };
+  const g = shipGeo(d), items = deckItems(g, foe); if (!foe) { g.up = dress(); dressItems(g, items); ME_LOOK.bag = g.up.satchel; FOLK.delete(ME_LOOK); SHADED.delete(ME_LOOK); }
+  for (const o of items) { o.px = o.x * PPM; o.y = -o.z * PPM; o.h = g.lv(o.z); if (!['mast', 'wheel', 'chest', 'part'].includes(o.k)) o.spr = itemPix(o.k, g, o); }
+  const nd = { g, d, items, dress: g.up ? dressKey(g.up) : '', sp: deckPix(g, items), scenes: {}, cove: coveGeo(g), coveSpr: null, sceneId: '', mast: {}, wheelF: {}, chestF: {}, x: 1.6 * PPM, y: .5 * PPM, h: 0, dir: 0, v: 0, armed: true, near: null, ashore: false, path: null, goal: null, crew: [], npcs: [], tap: null, says: [], sails: 0 };
   nd.wheel = items.find(o => o.k === 'wheel'); nd.hatch = items.find(o => o.k === 'hatch');
   // the lower deck is built along with the main deck, right beneath it, so the stairs lead straight down into it
   if (g.hole) { const b = nd.bl = belowGeo(g), it = nd.bItems = belowItems(b, g); nd.bsp = belowPix(b); nd.bF = {}; nd.nCargo = it.filter(o => o.k === 'cargo').length; nd.lv = 0; nd.dn = 0;
@@ -81,7 +81,7 @@ function makeDeck(d, foe) {
 const onShip = (x, y) => Math.abs(x / PPM) < D.g.hw(-y / PPM) + .2 && Math.abs(y / PPM) < D.g.L / 2;
 // your crew on deck: gunners by the guns, a lookout at the bow, the rest about the ship's work
 // the stairs: which deck you are on changes halfway down, and D.dn is how far down you are (0 on the main deck, 1 on the lower deck)
-function stairsTick() {
+function stairsTick() { if (me.dressT !== D.raid) { me.dressT = D.raid; if (!D.raid) dressDeck(); } // whatever you won on her deck goes up once you are home
   if (!D.bl) return; const o = D.g.hole, x = D.x / PPM, z = -D.y / PPM, on = onStairs(o, x, z); if (on) D.lv = stairH(o, z) < -o.LH / 2 ? 1 : 0;
   const was = D.dn; D.dn = on || D.lv ? clamp(-D.h / o.LH, 0, 1) : 0; D.onSt = on;
   if (was < .9 && D.dn >= .9) { D.says = []; tip('below', 'BELOW DECKS: YOUR CABIN AND GOLD ARE AT THE STERN', 4); }
@@ -370,8 +370,8 @@ function rumours(dt) {
 
 /* ---------- the world going about its business ---------- */
 function wake_(dt) {
-  for (const s of [me, ...w.ships]) { if (s.sink || Math.abs(s.u) < .03 || Math.hypot(s.x - me.x, s.y - me.y) > 8) continue; const sx = Math.sin(s.h), sy = -Math.cos(s.h), len = shipPx(s.d) * .45 / view.cam.z, k = Math.abs(s.u) / s.d.speed, n = dt * (6 + 24 * k) * (s === me ? 1.4 : .6);
-    for (let i = 0; i < n || Math.random() < n - i; i++) { const side = Math.random() < .5 ? -1 : 1, aft = Math.random() < .55, b = aft ? -len : len * .7, sp = (aft ? .2 : .6) * Math.abs(s.u) + .02; w.foam.push({ x: s.x + sx * b + sy * side * len * .12 * Math.random(), y: s.y + sy * b - sx * side * len * .12 * Math.random(), vx: aft ? 0 : -sy * side * sp, vy: aft ? 0 : sx * side * sp, t: aft ? 2.4 : 1.1, life: aft ? 2.4 : 1.1, big: aft && Math.random() < .3 }); } }
+  for (const s of [me, ...w.ships]) { if (s.sink || Math.abs(s.u) < .03 || Math.hypot(s.x - me.x, s.y - me.y) > 8) continue; const sx = Math.sin(s.h), sy = -Math.cos(s.h), len = shipPx(s.d) * .45 / view.cam.z, k = Math.abs(s.u) / s.d.speed, n = dt * (4 + 14 * k) * (s === me ? 1.4 : .6);
+    for (let i = 0; i < n || Math.random() < n - i; i++) { const side = Math.random() < .5 ? -1 : 1, aft = 1, b = -len * (1 + Math.random() * .6), sp = (aft ? .2 : .6) * Math.abs(s.u) + .02; w.foam.push({ x: s.x + sx * b + sy * side * len * .12 * Math.random(), y: s.y + sy * b - sx * side * len * .12 * Math.random(), vx: aft ? 0 : -sy * side * sp, vy: aft ? 0 : sx * side * sp, t: 4, life: 4, wk: 1 }); } }
   for (const f of w.foam) { f.t -= dt; f.x += f.vx * dt; f.y += f.vy * dt; } if (w.foam.length > 1400) w.foam.splice(0, w.foam.length - 1400); w.foam = w.foam.filter(f => f.t > 0);
   for (const p of w.smoke) { p.t += dt; if (p.t < 0) continue; p.x += (.03 + (p.vx || 0) * Math.exp(-p.t * 2)) * dt; p.y += (p.vy || 0) * Math.exp(-p.t * 2) * dt; } w.smoke = w.smoke.filter(p => p.t < p.life); if (w.smoke.length > 420) w.smoke.splice(0, w.smoke.length - 420);
   for (const s of [me, ...w.ships]) if (!s.sink && !s.struck && s.hp < (s === me ? maxHp() : s.max) * .35 && Math.random() < dt * 9 && Math.hypot(s.x - me.x, s.y - me.y) < 4) { const a = Math.random() * 6.283, q = shipR(s) * .5 * Math.random(); w.smoke.push({ x: s.x + Math.cos(a) * q, y: s.y + Math.sin(a) * q, vx: .02, vy: -.05, t: 0, life: Math.random() < .4 ? .5 : 1.6, r: 2, c: Math.random() < .4 ? '255,150,50' : '60,54,58' }); }
@@ -416,7 +416,7 @@ function coveDrawer() {
 const yardTabs = k => { const t = el('div', 'tabs'); for (const [q, s, f] of [['ships', 'SHIPS', yard], ['parts', 'PARTS', fitOut], ['tune', 'TUNING', () => sheet('ship', 1)]]) t.append(btn(s, () => { sfx('tick'); f(); $('#coveBody').scrollTop = 0; }, q === k ? 'on' : '')); return t; };
 const fact = (k, v) => { const s = el('span'); s.append(el('i', '', k), el('b', '', v)); return s; };
 function yard() {
-  const cards = SHIPS.map(d => { const own = save.fleet.includes(d.id), now = save.ship === d.id, a = el('article', 'vessel' + (now ? ' now' : '')), cv = el('canvas'), t = el('div'), st = el('div', 'facts'); cv.width = 84; cv.height = 64; const g = cv.getContext('2d'); g.fillStyle = '#145074'; g.fillRect(0, 0, 84, 64); const s = seaPix(d, 1.25, Math.min(74, shipPx(d))); g.drawImage(s.cv, 42 - s.ox | 0, 42 - s.oy | 0);
+  const cards = SHIPS.map(d => { const own = save.fleet.includes(d.id), now = save.ship === d.id, a = el('article', 'vessel' + (now ? ' now' : '')), cv = el('canvas'), t = el('div'), st = el('div', 'facts'); cv.width = 84; cv.height = 64; const g = cv.getContext('2d'); g.fillStyle = '#145074'; g.fillRect(0, 0, 84, 64); const s = seaPix(dressed(d, dressFor(d)), 1.25, Math.min(74, shipPx(d))); g.drawImage(s.cv, 42 - s.ox | 0, 42 - s.oy | 0);
     st.append(fact('Guns a side', String(d.guns)), fact('Hull', num(d.hp)), fact('Gold hold', num(d.hold)), fact('Speed', `${d.kn} kn`), fact('Crew', String(Math.round(d.len * d.beam / 14 + 2)))); t.append(el('h3', '', d.name), el('p', 'off', `${TRAITS[d.id].name}: ${TRAITS[d.id].good}`)); a.append(cv, t, st);
     if (now) a.append(el('p', 'mine', '\u2693 You sail this one')); else { const short = !own && save.bank < d.price, b = btn(!me.docked ? 'Dock at Gull Cove first' : own ? 'Sail this one' : short ? `${gp(d.price)}, ${num(d.price - save.bank)} short` : `Buy for ${gp(d.price)}`, () => { if (own) { helmShip(d); yard(); } else buy(d); }, 'brass'); b.disabled = !me.docked || short; a.append(b); } return a; });
   drawer('SHIPWRIGHT', [yardTabs('ships'), el('p', '', `${gp(save.bank)} in the treasure cave. Everything you have placed aboard moves with you.`), ...cards]); $('#coveBody').scrollTop = 0; reading = true;
@@ -785,12 +785,12 @@ $('#gear').addEventListener('click', () => { wake(); $('#menu').hidden ? setting
 let cloudIn = 0, db = null, dbBusy = 0, dbWant = 0, dbAt = 0;
 let ready; const booted = new Promise(f => ready = f); // kept when the world and your ship are there
 let settled = 0; // nothing is written until the game has started and any earlier save has been read
-function keep(now) { if (!settled) return; save.t = Date.now(); if (me) { save.x = me.x; save.y = me.y; save.h = me.h; save.hp = me.hp; } try { localStorage.setItem(KEY_LS, JSON.stringify(save)); } catch { /* fine */ } dbWant = 1; if (now) pushDb(); }
+function keep(now) { if (!settled) return; save.t = Date.now(); save.away = awayPlan(); if (me) { save.x = me.x; save.y = me.y; save.h = me.h; save.hp = me.hp; } try { localStorage.setItem(KEY_LS, JSON.stringify(save)); } catch { /* fine */ } dbWant = 1; if (now) pushDb(); }
 async function pushDb() { if (!db || dbBusy || !dbWant) return; dbBusy = 1; dbWant = 0; dbAt = Date.now(); try { await db.set(JSON.parse(JSON.stringify(save))); } catch { dbWant = 1; } dbBusy = 0; }
 // everyone starts with nothing. Only the captain's own link, the one ending in ?captain, starts from loot.json
 async function loadLoot() { if (hadSave || !/^\?captain\b/.test(location.search)) return; let q; for (let n = 0; n < 4 && !q?.ok; n++) { if (n) await new Promise(f => setTimeout(f, 700 * n)); q = await fetch('loot.json').catch(() => null); } /* leaving the page cuts the first try short, and that must not count as a new game */ if (!q?.ok) return; const r = await q.json(); if (r?.v !== 3) return; save = { ...start0(), ...rescale(r) }; w.ships = []; board(); dock = me.docked ? { p: PORT(me.docked) || HOME, t: 9, on: 1 } : null; settled = 1; keep(); }
 (async () => { try { booted.then(() => { if (window.claude?.use) settled = 1; }); if (!window.claude?.use) { await booted; return void await loadLoot(); } const [d, u] = await Promise.all([window.claude.use('db'), window.claude.use('user')]); if (!d || !u) return; const id = await u.id(); if (!id) return; const ref = d.doc(`data/users/${id}/pirate`), snap = await ref.get(); await booted;
-  if (snap.exists && !snap.metadata?.fromCache) { const r = JSON.parse(JSON.stringify(snap.data())); if (r && r.v === 3 && (r.t || 0) > (save.t || 0) + 2000 && (T < 30 || (save.plundered === 0 && save.bank < 1))) { const m = save.mute; save = { ...start0(), ...rescale(r) }; save.mute = m; if (save.st?.v !== 3) save.st = { v: 3, ch: 0, phase: 'offer', base: 0 }; w.ships = []; board(); dock = me.docked ? { p: PORT(me.docked) || HOME, t: 9, on: 1 } : null; try { localStorage.setItem(KEY_LS, JSON.stringify(save)); } catch { /* fine */ } } } db = ref; dbWant = 1; pushDb(); } catch { /* play on with this browser's save */ } finally { await booted; settled = 1; cloudIn = 1; try { makeGood(); rehome(); } catch (e) { console.error(e); } } })();
+  if (snap.exists && !snap.metadata?.fromCache) { const r = JSON.parse(JSON.stringify(snap.data())); if (r && r.v === 3 && (r.t || 0) > (save.t || 0) + 2000 && (T < 30 || (save.plundered === 0 && save.bank < 1))) { const m = save.mute; save = { ...start0(), ...rescale(r) }; save.mute = m; if (save.st?.v !== 3) save.st = { v: 3, ch: 0, phase: 'offer', base: 0 }; w.ships = []; const a0 = save.away, t0 = save.t; board(); dock = me.docked ? { p: PORT(me.docked) || HOME, t: 9, on: 1 } : null; try { sailOn(a0, (Date.now() - t0) / 1000); } catch (e) { console.error(e); } try { localStorage.setItem(KEY_LS, JSON.stringify(save)); } catch { /* fine */ } } } db = ref; dbWant = 1; pushDb(); } catch { /* play on with this browser's save */ } finally { await booted; settled = 1; cloudIn = 1; try { makeGood(); rehome(); } catch (e) { console.error(e); } } })();
 window.claude?.hot?.snapshot?.(() => ({ save }));
 
 /* ---------- keys, gestures, no zooming, no magnifier ---------- */
@@ -820,7 +820,7 @@ addEventListener('blur', () => { for (const k in keys) keys[k] = 0; });
 let rollT = 0; $('#c').addEventListener('wheel', e => { if (!helm || Math.abs(e.deltaY) < 4 || e.timeStamp - rollT < 260) return; rollT = e.timeStamp; setSail(me.thr + (e.deltaY < 0 ? 1 : -1)); }, { passive: true }); // the mouse wheel sets the sails too
 addEventListener('keyup', e => { const k = KM[e.code]; if (k) keys[k] = 0; });
 addEventListener('resize', () => { view.size(); if (mapOpen) { sizeMap(); moveMap(mapX, mapY, mapK); drawMap(); } });
-let hiddenAt = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) { hiddenAt = Date.now(); keep(1); AC?.suspend?.(); } else { AC?.resume?.(); last = 0; if (hiddenAt && Date.now() - hiddenAt > 3e4 && !D?.boarding && battleT <= 0) FRESH(); hiddenAt = 0; } });
+let hiddenAt = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) { hiddenAt = Date.now(); keep(1); AC?.suspend?.(); } else { AC?.resume?.(); last = 0; if (hiddenAt && Date.now() - hiddenAt > 4000) try { sailOn(save.away, (Date.now() - hiddenAt) / 1000); } catch (e) { console.error(e); } if (hiddenAt && Date.now() - hiddenAt > 3e4 && !D?.boarding && battleT <= 0) FRESH(); hiddenAt = 0; } });
 addEventListener('pagehide', () => keep(1));
 
 // the world moves in even steps of 1/60 s; the picture shows the moment in between, so nothing judders when the phone's frames come unevenly
@@ -846,7 +846,7 @@ function loop(now) {
 }
 async function boot(data) {
   await LOAD.step(.2, 'Drawing the coastlines'); buildWorld(); if (!hadSave) save = start0(); /* the cove's own place is only known once the world is made */ await LOAD.step(.45, 'Filling the sea'); GFX.init(); await LOAD.step(.6, 'Rigging your ship');
-  const h = data?.save; if (h && h.v === 3 && (h.t || 0) >= (save.t || 0)) save = { ...save, ...h }; setSound(!save.mute); if (save.plain) GFX.on = false; board(); if (me.docked) dock = { p: PORT(me.docked) || HOME, t: 9, on: 1 }; drawWheel(0); if (cloudIn) { makeGood(); rehome(); }
+  const h = data?.save; if (h && h.v === 3 && (h.t || 0) >= (save.t || 0)) save = { ...save, ...h }; setSound(!save.mute); if (save.plain) GFX.on = false; const a0 = save.away, t0 = save.t; board(); if (me.docked) dock = { p: PORT(me.docked) || HOME, t: 9, on: 1 }; drawWheel(0); if (cloudIn) { makeGood(); rehome(); } try { sailOn(a0, (Date.now() - t0) / 1000); } catch (e) { console.error(e); }
   ready(); await LOAD.step(.78, 'Waking the crew'); chartBase(2 * WS); await LOAD.step(.88, 'Raising the anchor'); try { view.draw(w); } catch (e) { console.error(e); } LOAD.done();
   requestAnimationFrame(loop); document.fonts?.load('16px "Jersey 15"').then(() => { view.spr = {}; labels.clear(); mapDirty = true; });
 }

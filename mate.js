@@ -19,7 +19,7 @@ function mateOrders() {
   const go = (s, fn, off) => { const b = btn(s, () => { closeDrawer(); fn(); }, 'brass'); b.disabled = !!off; kids.push(b); };
   if (t && t.id !== here) go(`${here ? 'Cast off and sail' : 'Sail'} to ${goalName()}`, () => pilotGo('course'), pilot.on && pilot.mode === 'course' && !here);
   if (!here) go('Hold this heading, clear of land', () => pilotGo('hold'), pilot.on && pilot.mode === 'hold'); if (!here && (pilot.on || me.thr)) go('Stop the ship', () => pilotStop('Sails furled, captain.')); go(t ? 'Choose another place' : 'Choose a place on the map', openMap);
-  const s = btn(pilot.sail === 2 ? 'Speed: full sail' : 'Speed: half sail', () => { pilot.sail = 3 - pilot.sail; if (pilot.on) me.thr = pilot.sail; s.textContent = pilot.sail === 2 ? 'Speed: full sail' : 'Speed: half sail'; sfx('tick'); }, 'brass'); kids.push(s, el('p', '', `${MATE.name} takes the wheel whenever you leave it under way. If there is no course, the ship keeps her heading and steers round land.`)); pause(`${MATE.name}, first mate`, kids);
+  const s = btn(pilot.sail === 2 ? 'Speed: full sail' : 'Speed: half sail', () => { pilot.sail = 3 - pilot.sail; if (pilot.on) me.thr = pilot.sail; s.textContent = pilot.sail === 2 ? 'Speed: full sail' : 'Speed: half sail'; sfx('tick'); }, 'brass'); kids.push(s, el('p', '', `${MATE.name} takes the wheel whenever you leave it under way. If there is no course, the ship keeps her heading and steers round land. ${onDuty().length ? 'You have an officer to stand the watch, so once we are under way for a town we sail on even while the game is closed.' : 'Hire an officer in a tavern, and once we are under way for a town we will sail on even while the game is closed.'}`)); pause(`${MATE.name}, first mate`, kids);
 }
 /* finding the way: how far every stretch of open water is from where you want to go, spreading outward until it reaches the ship */
 const NV = 5 / WS, NVW = Math.round(MW * NV), NVH = Math.round(MH * NV); let nav = null, navLand = null;
@@ -50,6 +50,22 @@ function mateSteer(dt) { // how far the mate turns the wheel, and what sail to c
   return clamp(df * 2.4, -1, 1);
 }
 // what the yellow button offers on deck when the mate has brought you somewhere
+/* sailing on while you are away: under way for a town, with an officer aboard to stand the watch, the ship makes the same way along the same route that she would have made with the game open */
+const townOf = t => !t || t.d || t.hunt ? null : [...PORTS, ...ISLES].find(p => p === t || t.id && p.id === t.id) || null;
+function awayPlan() { if (!me || !D || me.docked || D.boarding || D.raid || battleT > 0 || me.holes?.length) return null; const t = townOf(w.target), sail = pilot.on ? pilot.sail : me.thr; return t && sail > 0 ? { to: t.id, sail, off: onDuty().length ? 1 : 0 } : null; }
+function sailOn(a, secs) {
+  if (!a || !(secs > 0) || !me || me.docked || D.boarding || D.raid) return 0; const t = PORT(a.to); if (!t) return 0;
+  if (!a.off) { if (secs > 90) mateSay('With an officer aboard to share the watch, we could have sailed on while you were away.', 8); return 0; }
+  const shut = save.wanted >= 2 && !t.home && !t.wild, near = shut ? 2.9 : t.wild ? dockR() + t.rad + .4 : dockR() + .5; let left = secs * SAILF[a.sail] * me.d.speed * spdK() * .92, last = null, x = me.x, y = me.y, there = Math.hypot(t.x - x, t.y - y) < near, went = 0;
+  if (!there) { nav = navMake(t.x, t.y, save.wanted >= 2); let c = navOpen(x, y); if (!nav.ok || c < 0 || nav.dist[c] > 1e8) return 0;
+    while (left > 0) { let b = c, bv = nav.dist[c]; const i = c % NVW, j = c / NVW | 0; for (let q = -1; q <= 1; q++) for (let p = -1; p <= 1; p++) { const X = i + p, Y = j + q, k = Y * NVW + X; if (X >= 0 && Y >= 0 && X < NVW && Y < NVH && nav.dist[k] < bv) { bv = nav.dist[k]; b = k; } } if (b === c) { there = 1; break; }
+      const nx = (b % NVW + .5) / NV, ny = ((b / NVW | 0) + .5) / NV, d = Math.hypot(nx - x, ny - y); if (d > left) break; left -= d; went += d; last = Math.atan2(nx - x, -(ny - y)); x = nx; y = ny; c = b; if (Math.hypot(t.x - x, t.y - y) < near) { there = 1; break; } } }
+  if (went) { me.x = save.x = x; me.y = save.y = y; if (last != null) me.h = save.h = last; w.ships = []; w.foam = []; w.smoke = []; w.balls = []; battleT = 0; const v = view.cam; v.x = x; v.y = y; if (!helm) v.rot = me.h; }
+  w.target = t; pilot.sail = a.sail; pilot.done = 0;
+  if (there && !shut) { w.ring = t; dockAt(); if (!me.docked) return 0; if (secs > 20) toast(`WE REACHED ${t.name.toUpperCase()} WHILE YOU WERE AWAY`, 'good', 6); return 2; }
+  if (there) { me.thr = 0; me.u = 0; pilot.on = 0; mateSay(`We\u2019re off ${t.name}, captain, but we\u2019re wanted there. I kept clear of the guns.`, 8); return 1; }
+  me.thr = a.sail; me.u = SAILF[a.sail] * me.d.speed * spdK(); if (!helm) pilotGo('course', 1); if (secs > 20) mateSay(`We sailed on while you were away, captain. ${num(nm(Math.hypot(t.x - me.x, t.y - me.y)))} miles to ${t.name}.`, 8); return 1;
+}
 function deckAct() { if (me.docked || D.boarding || D.lv || pilot.dock) return null; if (w.boardable) return ['BOARD!', () => boardShip(w.boardable)]; if (w.ring && (w.ring.home || w.ring.wild || save.wanted < 2) && me.u < .3 && !pilot.on) return [w.ring.wild ? `LAND ON ${w.ring.name.toUpperCase()}` : `DOCK AT ${w.ring.name.toUpperCase()}`, dockAt]; if (pilot.tow && pilot.done && Math.hypot(pilot.tow.x - me.x, pilot.tow.y - me.y) < 5.3) return [`BE TOWED IN TO ${pilot.tow.name.toUpperCase()}`, () => { w.ring = pilot.tow; pilot.tow = null; dockAt(); }]; if (storyDigHere()) return [chap().hoard ? 'DIG UP THE HOARD' : chap().search ? 'SEARCH THE WRECK' : 'DIG FOR THE MAP PIECE', storyDig]; if (save.hunt && Math.hypot(save.hunt.x - me.x, save.hunt.y - me.y) < .32) return ['DIG FOR TREASURE', dig]; return null; }
 
 /* ---------- the furnace ---------- */
