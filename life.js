@@ -107,7 +107,7 @@ function crack(v) { if (me.docked) return; me.holes = me.holes || []; me.crack =
 function addHole() {
   const slots = holeSpots(), free = slots.filter(s => !me.holes.some(h => h.x === s.x && h.z === s.z)); if (!free.length) return; me.holes.push({ ...pick(free), fix: 0 }); sfx('crack'); once('hole', 'WE\u2019RE HOLED! WATER IS COMING IN', 'warn', 3, 20); tip('flood', 'YOUR CREW BAILS AND PATCHES. TAP THE BLUE BOX TO SEND ALL HANDS', 6);
 }
-function holeSpots() { const dd = myD || D; if (!dd?.bl) return []; if (dd.holeAt) return dd.holeAt; const b = dd.bl, out = []; for (let z = b.cabZ + 1.2; z < b.L / 2 - 3; z += 1.7) for (const s of [-1, 1]) { const x = s * (b.iw(z) - .2); if (Math.abs(x) > 1.4) out.push({ x, z, side: s }); } return dd.holeAt = out; }
+function holeSpots() { const dd = D; if (!dd?.bl) return []; if (dd.holeAt) return dd.holeAt; const b = dd.bl, out = []; for (let z = b.cabZ + 1.2; z < b.L / 2 - 3; z += 1.7) for (const s of [-1, 1]) { const x = s * (b.iw(z) - .2); if (Math.abs(x) > 1.4) out.push({ x, z, side: s }); } return dd.holeAt = out; }
 const effort = () => .3 + 2.4 * share('carp') + .5 * share('scout') + .3 * Math.min(1, crewN() / berthCap());
 function floodTick(dt) {
   me.holes = me.holes || []; me.flood = me.flood || 0; if (me.docked) { me.holes.length = 0; me.flood = 0; me.crack = 0; me.all = 0; return; } if (D.boarding && !me.holes.length && !me.flood) return;
