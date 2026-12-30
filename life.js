@@ -48,16 +48,17 @@ const MATS = {
 const BUILDS = [
   { id: 'barrel', name: 'Barrel', r: .5, hand: 1, cost: { wood: 6 }, many: 1, use: 'OPEN THE BARREL', good: 'Stores 8 stacks of anything. Place as many as fit.' },
   { id: 'bench', name: 'Work bench', r: .65, hand: 1, cost: { wood: 10 }, use: 'USE THE WORK BENCH', good: 'Makes furniture, heavy shot, patch kits and lasting gear.' },
-  { id: 'furnace', name: 'Furnace', r: .65, cost: { stone: 12, wood: 4 }, use: 'USE THE FURNACE', good: 'Melts ore into iron, bronze and steel, bakes charcoal, and can be built up into a forge.' },
-  { id: 'stove', name: 'Galley stove', r: .6, cost: { stone: 8, iron: 2 }, use: 'USE THE STOVE', good: 'Cooks fish into meals that fill the crew.' },
-  { id: 'bunk', name: 'Hammocks', r: .65, cost: { wood: 5, cloth: 4 }, many: 1, good: 'Berths for 3 more sailors. Place as many as fit.' },
-  { id: 'butt', name: 'Rain barrel', r: .55, cost: { wood: 8, iron: 2 }, good: 'Collects drinking water, and fills fast in a storm.' },
+  { id: 'furnace', at: 'low', name: 'Furnace', r: .65, cost: { stone: 12, wood: 4 }, use: 'USE THE FURNACE', good: 'Melts ore into iron, bronze and steel, bakes charcoal, and can be built up into a forge.' },
+  { id: 'stove', at: 'low', name: 'Galley stove', r: .6, cost: { stone: 8, iron: 2 }, use: 'USE THE STOVE', good: 'Cooks fish into meals that fill the crew.' },
+  { id: 'bunk', at: 'low', name: 'Hammocks', r: .65, cost: { wood: 5, cloth: 4 }, many: 1, good: 'Berths for 3 more sailors. Place as many as fit.' },
+  { id: 'butt', at: 'deck', name: 'Rain barrel', r: .55, cost: { wood: 8, iron: 2 }, good: 'Collects drinking water, and fills fast in a storm.' },
   { id: 'line', name: 'Fishing lines', r: .55, rail: 1, cost: { wood: 4, cloth: 5 }, good: 'Clips onto the rail and hangs over the side. Catches a fish now and then while you sail.' },
-  { id: 'pump', name: 'Bilge pump', r: .55, cost: { wood: 6, iron: 8 }, good: 'Pumps water out by itself, all the time.' },
-  { id: 'med', name: 'Medicine chest', r: .5, cost: { wood: 4, cloth: 8 }, good: 'You and your boarders have 25% more health.' },
-  { id: 'rack', name: 'Weapon rack', r: .6, cost: { wood: 4, iron: 6 }, good: 'Boarders hit 20% harder.', k: { board: .2 } },
-  { id: 'locker', name: 'Powder locker', r: .55, cost: { wood: 6, iron: 6 }, good: 'Guns load 7% faster.', bad: 'The hull is 4% weaker.', k: { load: .07, hull: -.04 } }
+  { id: 'pump', at: 'low', name: 'Bilge pump', r: .55, cost: { wood: 6, iron: 8 }, good: 'Pumps water out by itself, all the time.' },
+  { id: 'med', at: 'low', name: 'Medicine chest', r: .5, cost: { wood: 4, cloth: 8 }, good: 'You and your boarders have 25% more health.' },
+  { id: 'rack', at: 'low', name: 'Weapon rack', r: .6, cost: { wood: 4, iron: 6 }, good: 'Boarders hit 20% harder.', k: { board: .2 } },
+  { id: 'locker', at: 'low', name: 'Powder locker', r: .55, cost: { wood: 6, iron: 6 }, good: 'Guns load 7% faster.', bad: 'The hull is 4% weaker.', k: { load: .07, hull: -.04 } }
 ], BUILD = id => BUILDS.find(b => b.id === id);
+for (const b of BUILDS) if (b.at) b.good += b.at === 'deck' ? ' Stands on deck, out in the rain.' : ' Goes below deck.';
 const RECIPES = [
   { id: 'shot', name: 'Heavy shot, 6', cost: { iron: 1 }, n: 6, good: 'Each broadside of round shot uses one and hits 20% harder.' },
   { id: 'kit', name: 'Patch kit', cost: { wood: 3, cloth: 1 }, n: 1, good: 'Closes every hole at once and mends 12% of the hull.' },

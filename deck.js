@@ -375,12 +375,15 @@ function nodePix(k, v, gone) {
 
 /* ---------- walking: a grid of where you can stand, and a path finder ---------- */
 // one grid for the main deck and the shore, one for the lower deck; the stairs are in both, at the same heights
+/* A wall that rises towards the stern hides whatever stands just forward of it, so nobody walks into that strip: the front of the quarterdeck with its rail, and the cabin wall below. The way through the middle stays open */
+const wallGap = (g, low) => (low ? 2 : g.qh + .9) * DC / DS;
+const behindWall = (g, x, z, low) => { const z0 = low ? g.cabZ : g.t ? g.qz : 1e9; return z >= z0 && z < z0 + wallGap(g, low) && Math.abs(x) > (low ? .55 : 1); };
 function buildWalk(D) { D.grid = walkGrid(D, 0); D.low = D.bl ? walkGrid(D, 1) : null; }
 function walkGrid(D, low) {
   const g = low ? D.bl : D.g, c = D.ashore && !low ? D.cove : null; let x0 = -g.B / 2 * PPM - 8, x1 = g.B / 2 * PPM + 8, y0 = -g.L / 2 * PPM - 8, y1 = g.L / 2 * PPM + 8;
   if (c) { x1 = c.x1 * PPM; y0 = Math.min(y0, -(c.room ? c.room.z1 : c.inn ? c.inn.z1 : c.cliff) * PPM); y1 = Math.max(y1, -c.z0 * PPM); }
   const gw = Math.ceil((x1 - x0) / CELL), gh = Math.ceil((y1 - y0) / CELL), H = new Float32Array(gw * gh).fill(NaN), blocks = (low ? D.bItems : D.items).filter(o => o.block);
-  for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) { const x = (x0 + (i + .5) * CELL) / PPM, z = -(y0 + (j + .5) * CELL) / PPM; let h = low ? belowH(g, x, z) : deckH(g, x, z, !!c); if (h == null && c && x > g.hw(z) - .1) h = c.h(x, z); if (h == null) continue; if (Math.abs(x) < g.B / 2 + .5 && blocks.some(o => Math.hypot(o.x - x, o.z - z) < o.r + .25)) continue; H[j * gw + i] = h; }
+  for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) { const x = (x0 + (i + .5) * CELL) / PPM, z = -(y0 + (j + .5) * CELL) / PPM; let h = low ? belowH(g, x, z) : deckH(g, x, z, !!c); if (h == null && c && x > g.hw(z) - .1) h = c.h(x, z); if (h == null || behindWall(g, x, z, low) && Math.abs(x) < g.hw(z)) continue; if (Math.abs(x) < g.B / 2 + .5 && blocks.some(o => Math.hypot(o.x - x, o.z - z) < o.r + .25)) continue; H[j * gw + i] = h; }
   return { x0, y0, gw, gh, H };
 }
 const cellOf = (G, x, y) => [Math.floor((x - G.x0) / CELL), Math.floor((y - G.y0) / CELL)];

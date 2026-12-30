@@ -1,0 +1,11 @@
+// nobody's feet are ever hidden behind the quarterdeck rail or the cabin wall, and every spot can still be reached
+(async()=>{const g=await require('./b')({h:723});const {E,p,w,shot}=g;
+for(const s of (process.argv[2]||'sloop,schooner,brig,frigate,manowar').split(',')){await E(`Object.assign(save,{ship:'${s}',seen:4,docked:'',hands:99});{const q=PORT('palmkey');save.x=q.x+1.6;save.y=q.y-1.6}board();w.ships=[];spawnT=1e9;D.x=0;D.y=0;void 0`);
+console.log(s,await E(`(()=>{const G=D.g,out=[];const hid=c=>c.role!=='nest'&&!c.h||0;let bad=0;for(let i=0;i<1800;i++){w.ships=[];step(1/60);for(const c of D.crew)if(c.role!=='nest'&&c.role!=='mate'&&!c.away&&behindWall(c.lv?D.bl:G,c.x/PPM,-c.y/PPM,c.lv)&&(c.lv||c.h<.3))bad++}
+D.x=-(G.iw(0)-1.6)*PPM;D.y=0;D.h=0;let min=1e9;D.path=null;for(let i=0;i<900;i++){D.stick=[0,1];stepWalker(D,D,1/60,40);if(Math.abs(D.x)>PPM&&D.h<.3)min=Math.min(min,-D.y/PPM)}D.stick=null;D.x=0;D.y=0;D.h=0;const pts=G.t?[[0,G.qz-1.5],[-G.iw(G.qz-1.5)+1,G.qz-1.5],[0,0]]:[[0,-4],[0,0]];const reach=pts.map(q=>!!findPath(D,0,0,q[0]*PPM,-q[1]*PPM));
+const guns=D.items.filter(o=>o.k==='gun').filter(o=>!nearOpen(D.grid,...cellOf(D.grid,(o.x-o.side*1.1)*PPM,-o.z*PPM),3)).length;const cab=!!findPath(D,0,-(D.bl.hole.z0-1)*PPM,0,-(D.bl.cabZ-1.2)*PPM,D.low);
+return 'crew hidden '+bad+', stick stops '+(min-G.qz).toFixed(2)+' ahead of the wall (needs '+(G.t?wallGap(G,0).toFixed(2):'none')+'), reach '+reach+', guns cut off '+guns+', cabin '+cab})()`));}
+await E("{const p=PORT('palmkey');Object.assign(save,{ship:'brig'});board();w.ships=[];const G=D.g;D.x=-3*PPM;D.y=-(G.qz+4)*PPM;D.h=0;for(let i=0;i<200;i++){D.stick=[0,1];stepWalker(D,D,1/60,40)}D.stick=null}void 0");await w(4200);await shot('wall1');
+await E("D.lv=D.dn=1;D.h=D.bl.fl;D.x=-2*PPM;D.y=-(D.bl.cabZ+4)*PPM;for(let i=0;i<200;i++){D.stick=[0,1];stepWalker(D,D,1/60,40)}D.stick=null;void 0");await w(900);await shot('wall2');
+await E("Object.defineProperty(navigator,'standalone',{value:true,configurable:true});Object.defineProperty(screen,'height',{value:innerHeight+59,configurable:true});view.size();void 0");console.log('full screen',await E("[innerHeight,fullH(),cv.style.height,document.body.getBoundingClientRect().height,$('#ui').getBoundingClientRect().height].join()"));
+await g.end()})().catch(e=>{console.log(String(e).slice(0,600));process.exit(1)})
