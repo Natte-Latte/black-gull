@@ -8,7 +8,7 @@ const BARREL = () => 8 + (TRAITS[me.d.id].barrel || 0), BAG = () => save.tools?.
 const padTo = (a, n) => { while (a.length < n) a.push(null); return a; };
 const placed = () => { const b = save.put || (save.put = {}); return b[me.d.id] || (b[me.d.id] = []); }, builds = id => placed().reduce((a, o) => a + (o.id === id), 0);
 function bag() { // an older save kept one number for each supply: it all goes in the bag, and what doesn't fit goes in barrels later
-  if (!save.inv) { save.inv = []; padTo(save.inv, BAG()); if (save.mat) for (const k in save.mat) { if (MATS[k]) save.mat[k] = stash(save.inv, k, save.mat[k] || 0); else delete save.mat[k]; } else { stash(save.inv, 'wood', 12); stash(save.inv, 'stone', 4); stash(save.inv, 'fruit', 4); } } return padTo(save.inv, BAG());
+  if (!save.inv) { save.inv = []; padTo(save.inv, BAG()); if (save.mat) for (const k in save.mat) { if (MATS[k]) save.mat[k] = stash(save.inv, k, save.mat[k] || 0); else delete save.mat[k]; } } return padTo(save.inv, BAG());
 }
 const casks = () => placed().filter(o => o.id === 'barrel').map(o => padTo(o.inv || (o.inv = []), BARREL())), holds = () => [bag(), ...casks()];
 const countIn = (inv, k) => inv.reduce((a, s) => a + (s?.k === k ? s.n : 0), 0), have = k => holds().reduce((a, i) => a + countIn(i, k), 0);

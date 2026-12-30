@@ -1,0 +1,6 @@
+// a new player starts with nothing; the captain's link starts from loot.json; a save already there is left alone
+(async()=>{const g=await require('./b')({h:723});const {E,p,w,shot}=g;p.setDefaultNavigationTimeout(20000);const say=async t=>console.log(t,await E("save.ship+' fleet '+save.fleet+' bank '+save.bank+' gold '+save.gold+' bag '+bag().filter(Boolean).length+' placed '+placed().length+' cargo '+Object.keys(save.cargo).length+' mates '+(save.mates||[]).length+' tools '+Object.keys(save.tools||{}).length+' axe '+save.axe+' crew '+crewN()+' story '+save.st.ch"));
+await w(1500);await say('new');await w(3500);await shot('new');await p.reload();await w(1500);await say('new again');
+const u=await E('location.href');await p.goto(u+'?captain');await w(1500);await say('has a save, captain link');await p.goto('about:blank');
+const c=await p.context().browser().newContext({viewport:{width:393,height:723}});const q=await c.newPage();await q.goto(u+'?captain');await q.waitForTimeout(1800);console.log('captain',await q.evaluate("save.ship+' bank '+save.bank+' placed '+placed().map(o=>o.id)+' tobacco '+save.cargo.tobacco"));await q.reload();await q.waitForTimeout(1500);console.log('captain again',await q.evaluate("save.ship+' '+save.bank+' '+placed().length"));
+await g.end()})().catch(e=>{console.log(e);process.exit(1)})

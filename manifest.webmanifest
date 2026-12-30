@@ -2,7 +2,6 @@
   "name": "Black Gull",
   "short_name": "Black Gull",
   "description": "A pixel-art pirate game on the Spanish Main",
-  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",

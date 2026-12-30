@@ -12,7 +12,7 @@ On a phone, open the page and use Add to Home Screen. It gets its own icon and o
 
 ## Saved loot
 
-`loot.json` is the captain's progress as saved on 30 December 2026: gold, ships, bag, cargo, crew, and everything placed aboard. A browser that has never played starts from it. After that, progress is kept in that browser.
+`loot.json` is the captain's progress as saved on 30 December 2026: gold, ships, bag, cargo, crew, and everything placed aboard. New players never get it: everyone starts with an empty bag, no gold and a small sloop. It loads only through the captain's link, the page's address with `?captain` on the end, in a browser that has never played. After that, progress is kept in that browser.
 
 ## What is where
 
