@@ -50,7 +50,7 @@ void main(){
   float st=0.; for(int i=0;i<3;i++) st=max(st,(1.-smoothstep(ST[i].z*.55,ST[i].z*1.05,length(s-ST[i].xy)))*step(1.,ST[i].z));
   vec2 dr=vec2(T*.012,T*.005); float sc=high; vec2 w=cam+vec2(s.x*co-s.y*si, s.x*si+s.y*co)/Z*sc; float cv=cover+st*.20;
   // the clouds' shadows, on sea, land and ships alike
-  float sh=dens(vec3(w+dr+vec2(.16,.2),.32),cv); col*=1.-vec3(.36,.32,.24)*sh*(1.-night*.6);
+  float sh=dens(vec3(w+dr+vec2(.16,.2),.32),cv)*smoothstep(.55,1.,over); col*=1.-vec3(.36,.32,.24)*sh*(1.-night*.6);
   col*=mix(vec3(1.),vec3(.62,.66,.76),st*(1.-night*.5));
   // lamps after dark
   vec3 lamp=vec3(0); for(int i=0;i<10;i++){ float r=L[i].z; if(r>0.){ float d=length(s-L[i].xy)/r; lamp+=vec3(1.,.66,.32)*L[i].w*exp(-d*d*3.); } } vec3 amb=mix(mix(vec3(1.),vec3(1.12,.86,.70),warm*.85),vec3(.46,.56,.86),night); lamp=floor(lamp*9.+by+.5)/9.; col=col*(amb+max(lamp,0.)*night*1.25)+max(lamp,0.)*night*vec3(.13,.08,.035);
