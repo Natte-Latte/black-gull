@@ -377,7 +377,7 @@ function nodePix(k, v, gone) {
 // one grid for the main deck and the shore, one for the lower deck; the stairs are in both, at the same heights
 /* A wall that rises towards the stern hides whatever stands just forward of it, so nobody walks into that strip: the front of the quarterdeck with its rail, and the cabin wall below. The way through the middle stays open */
 const wallGap = (g, low) => (low ? 2 : g.qh + .9) * DC / DS;
-const behindWall = (g, x, z, low) => { const z0 = low ? g.cabZ : g.t ? g.qz : 1e9; return z >= z0 && z < z0 + wallGap(g, low) && Math.abs(x) > (low ? .55 : 1); };
+const behindWall = (g, x, z, low) => { const z0 = low ? g.cabZ : g.t ? g.qz : 1e9; return z >= z0 - (low ? .5 : .4) && z < z0 + wallGap(g, low) && Math.abs(x) > (low ? .55 : 1); };
 function buildWalk(D) { D.grid = walkGrid(D, 0); D.low = D.bl ? walkGrid(D, 1) : null; }
 function walkGrid(D, low) {
   const g = low ? D.bl : D.g, c = D.ashore && !low ? D.cove : null; let x0 = -g.B / 2 * PPM - 8, x1 = g.B / 2 * PPM + 8, y0 = -g.L / 2 * PPM - 8, y1 = g.L / 2 * PPM + 8;
