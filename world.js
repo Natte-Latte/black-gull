@@ -1,9 +1,9 @@
 /* The Atlantic world of the pirate age: coastlines, ports, the ships you can own, and a land mask the sea is drawn from.
-   Positions are in degrees: x = east of 100°W, y = south of 67°N. The map is squeezed and simplified for play. */
+   Positions are in units of sea, WS of them to a degree: x = east of 100°W, y = south of 67°N. The map is squeezed and simplified for play. */
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
 const rng = seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-const LON0 = -100, LAT1 = 67, MW = 138, MH = 109, RES = 16; // map is 138° wide, 109° tall, 16 mask cells a degree
-const toXY = (lon, lat) => [lon - LON0, LAT1 - lat];
+const WS = 4, LON0 = -100, LAT1 = 67, MW = 138 * WS, MH = 109 * WS, RES = 16 / WS; // the map is 138° wide and 109° tall. WS: how many units of sea there are to a degree. A ship keeps her size, so a bigger number makes the land bigger beside her
+const toXY = (lon, lat) => [(lon - LON0) * WS, (LAT1 - lat) * WS];
 
 function blob(lon, lat, rx, ry) { const r = rng(Math.round(lon * lat * 10)); return Array.from({ length: 12 }, (_, i) => { const a = i / 12 * 6.2832, k = .8 + r() * .35; return [lon + Math.cos(a) * rx * k, lat + Math.sin(a) * ry * k]; }); }
 // coastlines as [lon, lat] rings, drawn clockwise or not, it doesn't matter
@@ -91,18 +91,22 @@ const NAVY = { id: 'navy', name: 'navy frigate', len: 50, beam: 12, deck: 4, hp:
 const FARE = .8, FREIGHT = .1;
 
 /* ---------- the land mask ---------- */
-const W0 = MW * RES, H0 = MH * RES;
+const W0 = Math.round(MW * RES), H0 = Math.round(MH * RES);
 let F, S; // F: land coverage blurred a little (0 sea, 255 land); S: a wider blur, for shallows and inland colour
 function boxBlur(src, r) { const w = W0, h = H0, a = new Uint8Array(w * h), b = new Uint8Array(w * h), n = 2 * r + 1; for (let y = 0; y < h; y++) { let s = 0; const o = y * w; for (let x = -r; x <= r; x++) s += src[o + clamp(x, 0, w - 1)]; for (let x = 0; x < w; x++) { a[o + x] = s / n; s += src[o + Math.min(x + r + 1, w - 1)] - src[o + Math.max(x - r, 0)]; } } for (let x = 0; x < w; x++) { let s = 0; for (let y = -r; y <= r; y++) s += a[clamp(y, 0, h - 1) * w + x]; for (let y = 0; y < h; y++) { b[y * w + x] = s / n; s += a[Math.min(y + r + 1, h - 1) * w + x] - a[Math.max(y - r, 0) * w + x]; } } return b; }
+// long straight coasts are broken into bays and headlands, the same ones every time
+const COVE_RING = 71.78; function rugged(ring) { if (Math.abs(ring[0][0] + COVE_RING) < .001) return ring; const R = rng(Math.round(Math.abs(ring[0][0] * 77 + ring[0][1] * 131))), out = [], cut = (a, b, n) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); if (l < .3 || n > 6) { out.push(a); return; } const k = (R() - .5) * Math.min(.34, .7 / l), m = [(a[0] + b[0]) / 2 - dy * k, (a[1] + b[1]) / 2 + dx * k]; cut(a, m, n + 1); cut(m, b, n + 1); }; ring.forEach((a, i) => cut(a, ring[(i + 1) % ring.length], 0)); return out; }
 function buildWorld() {
   const c = document.createElement('canvas'); c.width = W0; c.height = H0; const g = c.getContext('2d'); g.fillStyle = '#fff';
-  for (const ring of LAND) { g.beginPath(); ring.forEach(([lo, la], i) => { const [x, y] = toXY(lo, la); i ? g.lineTo(x * RES, y * RES) : g.moveTo(x * RES, y * RES); }); g.closePath(); g.fill(); }
+  for (const ring of LAND) { g.beginPath(); rugged(ring).forEach(([lo, la], i) => { const [x, y] = toXY(lo, la); i ? g.lineTo(x * RES, y * RES) : g.moveTo(x * RES, y * RES); }); g.closePath(); g.fill(); }
   const d = g.getImageData(0, 0, W0, H0).data, A = new Uint8Array(W0 * H0); for (let i = 0; i < A.length; i++) A[i] = d[i * 4 + 3];
   F = boxBlur(A, 1); S = boxBlur(boxBlur(A, 7), 7);
   for (const p of [...PORTS, ...ISLES]) { // nudge each port into open water
-    let best = null; for (let r = 0; r < 40 && !best; r++) for (let a = 0; a < 24; a++) { const x = p.x + Math.cos(a / 24 * 6.283) * r / RES, y = p.y + Math.sin(a / 24 * 6.283) * r / RES; if (field(x, y) < 40 && (!best)) best = [x, y]; } if (best) [p.x, p.y] = best;
-    let gx = 0, gy = 0; for (let a = 0; a < 16; a++) { const u = Math.cos(a / 16 * 6.283), v = Math.sin(a / 16 * 6.283), q = field(p.x + u * .3, p.y + v * .3); gx += u * q; gy += v * q; } const l = Math.hypot(gx, gy) || 1; p.lx = gx / l; p.ly = gy / l; // direction of the shore
-    let r = .05; while (r < 1 && field(p.x + p.lx * r, p.y + p.ly * r) < 200) r += .03; r = Math.min(r + .04, 1); p.tx = p.x + p.lx * r; p.ty = p.y + p.ly * r;
+    let best = null; for (let r = 0; r < 160 && !best; r++) for (let a = 0; a < 48; a++) { const x = p.x + Math.cos(a / 48 * 6.283) * r * .06, y = p.y + Math.sin(a / 48 * 6.283) * r * .06; if (field(x, y) < 40 && (!best)) best = [x, y]; } if (best) [p.x, p.y] = best;
+    if (p.wild) { p.rad = 0; for (let a = 0; a < 32; a++) { let r = 2.6; while (r > .3 && field(p.cx + Math.cos(a * .19635) * r, p.cy + Math.sin(a * .19635) * r) < 128) r -= .04; p.rad = Math.max(p.rad, r); } }
+    else { let near = null; for (let r = .1; r < 12 && !near; r += .1) for (let a = 0; a < 48 && !near; a++) { const u = Math.cos(a / 48 * 6.283), v = Math.sin(a / 48 * 6.283); if (field(p.x + u * r, p.y + v * r) >= 150) near = [u, v, r]; } const far = near && !p.home && near[2] - 1.1; if (far > 0) { p.x += near[0] * far; p.y += near[1] * far; } } // a town that lies too far off her own shore moves in to it
+    let gx = 0, gy = 0; for (let a = 0; a < 16; a++) { const u = Math.cos(a / 16 * 6.283), v = Math.sin(a / 16 * 6.283), q = field(p.x + u * 1.2, p.y + v * 1.2); gx += u * q; gy += v * q; } const l = Math.hypot(gx, gy) || 1; p.lx = gx / l; p.ly = gy / l; // direction of the shore
+    let r = .05; while (r < 3 && field(p.x + p.lx * r, p.y + p.ly * r) < 200) r += .03; r = Math.min(r + .04, 3); p.tx = p.x + p.lx * r; p.ty = p.y + p.ly * r;
   }
   seaDistances();
 }
@@ -111,13 +115,13 @@ function field(x, y, M = F) { const X = x * RES - .5, Y = y * RES - .5, i = Math
 const isLand = (x, y) => field(x, y) > 128 || x < .3 || y < .3 || x > MW - .3 || y > MH - .3;
 
 // sea-route distance from New York to every port, on a coarse grid (so pay follows the real way round)
-const G = 4, GW = MW * G, GH = MH * G; let seaD;
+const G = 4 / WS, GW = Math.round(MW * G), GH = Math.round(MH * G); let seaD;
 function seaDistances() {
   const open = new Uint8Array(GW * GH), k = RES / G; for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) { let m = 255; for (let b = 0; b < k; b += 2) for (let a = 0; a < k; a += 2) m = Math.min(m, F[(j * k + b) * W0 + i * k + a]); open[j * GW + i] = m < 128; }
   const run = (sx, sy) => { const D = new Float32Array(GW * GH).fill(1e9), s = (sy * G | 0) * GW + (sx * G | 0); D[s] = 0; let q = [s]; const N = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]]; // a small Dijkstra with a bucket queue
     const B = [[s]]; for (let b = 0; b < B.length; b++) { const L = B[b]; if (!L) continue; for (const c of L) { const d = D[c]; if (Math.floor(d * 2) !== b) continue; const x = c % GW, y = c / GW | 0; for (const [dx, dy, w] of N) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= GW || Y >= GH) continue; const n = Y * GW + X; if (!open[n]) continue; const nd = d + w; if (nd < D[n]) { D[n] = nd; const bb = Math.floor(nd * 2); (B[bb] || (B[bb] = [])).push(n); } } } } return D; };
-  const D = run(NY.x, NY.y); for (const p of PORTS) { const i = clamp(p.y * G | 0, 0, GH - 1) * GW + clamp(p.x * G | 0, 0, GW - 1); let d = D[i]; if (d > 1e8) { d = 1e9; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) d = Math.min(d, D[i + b * GW + a] + 1.4); } p.sea = d > 1e8 ? Math.hypot(p.x - NY.x, p.y - NY.y) * 1.2 : d / G; }
+  const D = run(NY.x, NY.y); for (const p of PORTS) { const i = clamp(p.y * G | 0, 0, GH - 1) * GW + clamp(p.x * G | 0, 0, GW - 1); let d = D[i]; if (d > 1e8) { d = 1e9; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) d = Math.min(d, D[i + b * GW + a] + 1.4); } p.sea = d > 1e8 ? Math.hypot(p.x - NY.x, p.y - NY.y) / WS * 1.2 : d / 4; }
   NY.sea = 0; seaD = { D, open };
 }
-const nm = deg => Math.round(deg * 52); // nautical miles, near enough on this squeezed chart
+const nm = u => Math.round(u / WS * 52); // nautical miles, near enough on this squeezed chart
 

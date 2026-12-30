@@ -19,9 +19,9 @@ vec3 land(vec2 p, float rise){ vec3 h=vec3(0); float a=.5, f=1.7; vec2 d=vec2(0)
   h*=rise; vec2 sl=h.yz; float ga=.15*rise, gf=4.; for(int i=0;i<3;i++){ vec2 dir=vec2(-sl.y,sl.x); float L=length(dir); dir*=min(1.,1.6/max(L,.001)); vec3 g=gully(p*gf,dir); float st=smoothstep(.05,.9,L); h+=vec3(g.x,g.yz*gf*6.2832*.16)*ga*st; sl+=g.yz*gf*ga*st; ga*=.5; gf*=2.; } return h; }
 void main(){
   vec2 fc=gl_FragCoord.xy, s=vec2(fc.x-.5-R.x*.5, R.y*.5-fc.y+.5); float co=cos(rot), si=sin(rot); vec2 w=cam+vec2(s.x*co-s.y*si, s.x*si+s.y*co)/Z; float by=bayer(vec2(fc.x,R.y-fc.y));
-  vec4 m=texture2D(M,w/MS); float F=m.r*255., S=m.a; if(calm>.5){ F=0.; S=.25; } float e=calm>.5?0.:F+(nz(w*64.)-.5)*115.; vec3 V=normalize(vec3(0.,-.25,1.)), H=normalize(sun+V), col;
+  vec4 m=texture2D(M,w/MS); float F=m.r*255., S=m.a; if(calm>.5){ F=0.; S=.25; } float e=calm>.5?0.:F+(nz(w*64.)-.5)*34.+(nz(w*21.+9.)-.5)*46.+(nz(w*6.+77.)-.5)*52.; vec3 V=normalize(vec3(0.,-.25,1.)), H=normalize(sun+V), col;
   if(e>128. && calm<.5){
-    float t=(e-128.)/127., wob=(nz(w*6.)-.5)*5.6, lon=w.x-100., lat=67.-w.y+wob, inl=smoothstep(.42,.95,S), mt=smoothstep(.42,.72,nz(w*3.3+31.)); float rise=.5+1.15*inl*mt+.6*inl;
+    float t=(e-128.)/127., wob=(nz(w*6.)-.5)*5.6, lon=w.x/${WS}.-100., lat=67.-w.y/${WS}.+wob, inl=smoothstep(.42,.95,S), mt=smoothstep(.42,.72,nz(w*3.3+31.)); float rise=.5+1.15*inl*mt+.6*inl;
     vec3 h=land(w*1.0, rise); vec2 gr=vec2(h.y*co+h.z*si, -(-h.y*si+h.z*co)); vec3 n=normalize(vec3(-gr*1.05,1.)); float steep=1.-n.z, up=h.x*.8+inl*.62*mt;
     vec3 lo=vec3(.20,.39,.18), hi=vec3(.40,.58,.27); if(lat>57.||lat<-40.){ lo=vec3(.50,.56,.52); hi=vec3(.80,.84,.82); } else if((lat>14.&&lat<32.&&lon>-18.)||(lat>26.&&lat<33.&&lon>-18.&&lon<36.)){ lo=vec3(.70,.49,.27); hi=vec3(.88,.70,.44); } else if((lat>30.&&lat<37.&&lon>-10.&&lon<36.)||lat<-30.){ lo=vec3(.50,.47,.27); hi=vec3(.70,.65,.40); } else if(abs(lat)<20.){ lo=vec3(.14,.34,.17); hi=vec3(.33,.52,.23); }
     vec3 alb=mix(lo,hi,clamp(.5+h.x*.9+(nz(w*22.)-.5)*.9,0.,1.)); float rough=.9; vec3 rock=mix(vec3(.36,.31,.28),vec3(.55,.49,.43),nz(w*50.));

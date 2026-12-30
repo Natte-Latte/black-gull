@@ -1,0 +1,10 @@
+const F=require('./e1.js');for(const k in F)delete F[k];
+rep('index.html','<script src="hills.js"></script>','<script src="hills.js"></script><script src="coast.js"></script>');
+cut('view.js',"const [x, y] = this.at(p.x, p.y); if (x < -90","      if (w.ring === p || w.target === p) { const r = w.dockR * this.cam.z,",`const z = this.cam.z, [x, y] = this.at(p.x, p.y), M = 5 * z; if (x < -M || y < -M || x > W + M || y > H + M) continue; this.zoomC = w.me.d.zoom; COAST.draw(this, p); const [tx, ty0] = this.at(p.tx, p.ty), ty = ty0 - Math.round(z * .8);
+`);
+rep('view.js',"this.say(p.name.toUpperCase(), tx, ty - sp.oy + 6, p.home","this.say(p.name.toUpperCase(), tx, ty, p.home");
+rep('view.js',"tx, ty - sp.oy - 4 / this.k * 3, 15,","tx, ty - 6 - 4 / this.k * 3, 15,");
+rep('view.js',"if (x < -70 || y < -70 || x > W + 70 || y > H + 70) continue; const sp = this.spr['isle' + p.id] || (this.spr['isle' + p.id] = isleSea(p)); this.sprite(sp, x, y + 6);","const M = 3 * this.cam.z; if (x < -M || y < -M || x > W + M || y > H + M) continue; this.zoomC = w.me.d.zoom; COAST.draw(this, p);");
+rep('view.js',"x, y - sp.oy + 4, 13, '#e8f4c8')","x, y - Math.round(this.cam.z * .95), 13, '#e8f4c8')");
+rep('game.js',"fair = 1 + me.fair * 1.6;","fair = 1 + me.fair * 2.1;");
+save();

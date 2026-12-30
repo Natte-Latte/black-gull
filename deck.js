@@ -181,11 +181,22 @@ function itemPix(k, g, o, st = 0) {
    The hull curves in below the main deck, so the floor down here is narrower and shorter. */
 function belowGeo(g) {
   const { L, B, hole } = g, LH = hole.LH, L2 = L * .93, top = z => Math.max(0, g.hw(z) - .2), hw = z => Math.abs(z) > L2 / 2 + .01 && z > 0 ? 0 : hullW(clamp(z / (L2 / 2), -1, 1), B * .77);
-  return { ...g, hole, LH, fl: -LH, top, hw, iw: hw, side: (z, u) => lerp(top(z), hw(z), u ** 2.2), cabZ: -L / 2 + Math.max(3.4, L * .2), zs: -L / 2 + .5, qh: -LH, t: 0 };
+  const b = { ...g, hole, LH, fl: -LH, top, hw, iw: hw, side: (z, u) => lerp(top(z), hw(z), u ** 2.2), cabZ: -L / 2 + Math.max(3.4, L * .2), zs: -L / 2 + .5, qh: -LH, t: 0 }; b.berths = berthPlan(b); return b;
 }
+// the crew's own beds, forward: bunks three high along both sides, enough for every sailor she has room for as she comes from the yard. They lie across the ship where she is wide and along her side where she narrows
+const HOMEBERTHS = d => Math.round(d.len * d.beam / 14 + 2);
+function berthPlan(b) {
+  const o = b.hole, out = [], want = Math.ceil(HOMEBERTHS(b.d) / 3), at = { '-1': b.L / 2 - 2.4, 1: b.L / 2 - 2.4 }, free = (z0, z1, inner) => inner >= (z1 > o.z0 - 1.1 && z0 < o.z1 + .9 ? 1.75 : b.masts.some(m => m > z0 - .9 && m < z1 + .9) ? 1.2 : .8);
+  while (out.length < want) { const s = at[1] >= at[-1] ? 1 : -1, z1 = at[s]; if (z1 < b.cabZ + 3) break; let put = 0;
+    for (const [l, w, gap] of [[1, 1.85, .45], [1.85, .9, .15]]) { const z0 = z1 - l, side = Math.min(b.iw(z0), b.iw(z1)) - .12, inner = side - w; if (!free(z0, z1, inner)) continue; out.push({ s, x: s * (side - w / 2), z: (z0 + z1) / 2, w, l, x0: inner, x1: side, z0, z1 }); at[s] = z0 - gap; put = 1; break; }
+    if (!put) at[s] -= .25; }
+  return out;
+}
+const berthAt = (b, x, z, r = 0) => (b.berths || []).find(o => { const a = x * o.s; return a > o.x0 - r && a < o.x1 + r + .3 && z > o.z0 - r && z < o.z1 + r; });
 function belowH(b, x, z) {
   const ax = Math.abs(x), o = b.hole; if (z < b.zs + .5 || z > b.L / 2 - 1.8 || ax > b.iw(z) - .35) return null;
   if (Math.abs(z - b.cabZ) < .18 && ax > .62) return null; // the cabin wall, with its door
+  if (berthAt(b, x, z)) return null;
   if (ax < 1.05 && z > o.z0 && z < o.z1 + .1) return ax < .6 ? stairH(o, z) : null; // the stairs
   return b.fl;
 }
@@ -197,7 +208,9 @@ function belowItems(b, g) {
   const cz = (b.cabZ + b.zs) / 2, cw = b.iw(cz);
   it.push({ k: 'gold', x: 0, z: b.zs + 1.05, r: .55, block: 1 }, { k: 'table', x: -cw * .58, z: cz + .5, r: .55, block: 1 }, { k: 'bed', x: cw - .75, z: cz + .1, r: .6, block: 1 });
   // the crew's hammocks slung from the ribs along both sides, and the cargo forward
-  b.oldSlots = []; for (let z = b.cabZ + 1.4, n = 0; z < L / 2 - 2.6; z += 1.5, n++) for (const s of [-1, 1]) { if (z <= L * .3) { if (n % 2) continue; const x = s * (b.iw(z) - .55); if (Math.abs(x) > 1.15 && open(x, z, .5)) b.oldSlots.push({ x, z }); continue; } const x = s * (b.iw(z) - .55); if (Math.abs(x) > 1.15 && open(x, z, .5)) it.push({ k: 'cargo', side: s, x, z, r: .5, block: 1 }); }
+  for (const o of b.berths) it.push({ k: 'berth', side: o.s, x: o.x, z: o.z, w: o.w, l: o.l, r: 0, men: 0, n: it.length });
+  const room = (x, z, r) => open(x, z, r) && !berthAt(b, x, z, r), zb = Math.min(...b.berths.map(o => o.z0)); b.oldSlots = []; for (let z = b.cabZ + 1.4, n = 0; z < L / 2 - 2.6; z += 1.5, n++) for (const s of [-1, 1]) { if (z <= L * .3) { if (n % 2) continue; const x = s * (b.iw(z) - .55); if (Math.abs(x) > 1.15 && room(x, z, .5)) b.oldSlots.push({ x, z }); continue; } const x = s * (b.iw(z) - .55); if (Math.abs(x) > 1.15 && room(x, z, .5)) it.push({ k: 'cargo', side: s, x, z, r: .5, block: 1 }); }
+  for (let z = zb - .75, n = it.filter(o => o.k === 'cargo').length; n < 2 && z > b.cabZ + 2; z -= .5) for (const s of [-1, 1]) { const x = s * (b.iw(z) - .55); if (Math.abs(x) > 1.6 && room(x, z, .5)) { it.push({ k: 'cargo', side: s, x, z, r: .5, block: 1 }); n++; } }
   it.filter(o => o.k === 'cargo').forEach((o, i) => { o.i = i; });
   it.push({ k: 'lamp', x: 0, z: cz, r: 0 }, { k: 'lamp', x: -1.25, z: (b.cabZ + hole.z0) / 2, r: 0 }, { k: 'lamp', x: 0, z: (hole.z1 + L / 2) / 2, r: 0 });
   for (const o of it) o.h ??= b.fl; return it;
@@ -227,6 +240,12 @@ function belowItemPix(k, b, o, st = 0) {
   if (k === 'post') { const p = P(16, 40, 34); p.bone('#6a4430', [0, 0, 0], [0, 2.6, 0], .3, .28); box(p, '#4a3024', 0, 0, 0, .8, .2, .8, 1); return p.done(); }
   if (k === 'wall') { const w = b.iw(o.z) * 2, ww = Math.ceil(b.top(o.z) * 2 * PPM + 16), p = P(ww, 34, 24), wl = '#6a4a30'; for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { const y = k * .3875, y1 = y + .3875, e = q => s * (b.side(o.z, 1 - q / b.LH) - .05); p.fix = s < 0 ? 5 : 6; p.quad(wl, [s * .62, y, -.07], [e(y), y, -.07], [e(y1), y1, -.07], [s * .62, y1, -.07], .5); if (k === 3) p.quad(wl, [s * .62, y1, -.07], [e(y1), y1, -.07], [e(y1), y1, .07], [s * .62, y1, .07], .95); p.fix = 0; } box(p, '#4a3024', 0, 1.42, 0, 1.3, .14, .16, 1); for (const s of [-1, 1]) box(p, '#4a3024', s * .64, 0, 0, .1, 1.56, .18, 1);
     box(p, '#ffc23a', -w * .3, .8, -.09, .7, .4, .02, 1); return p.done(); }
+  if (k === 'berth') { // st: how many of the three are asleep in it
+    const { w, l } = o, s = o.side, p = P(Math.ceil(w * PPM + 10), Math.ceil(l * DP * PPM + 32), Math.ceil(l * DP * PPM / 2 + 22)), across = w > l, R = rng(o.n * 31 + 7), hump = (a, b, x, y, z, q, e) => { box(p, a, x, y, z, q, .13, e, 1); box(p, b, x, y + .13, z, q * .7, .05, e * .6, 1); }, wool = ['#4a6078', '#7a4a44', '#5a6a4c', '#8a7048', '#5c5070'];
+    for (const y of [.12, .68, 1.24]) { const c = wool[R() * 5 | 0], up = 2.6 - y; box(p, '#5a3e2a', 0, y, 0, w, .12, l, 1); box(p, '#c4b698', 0, y + .12, 0, w - .12, .1, l - .12, 1);
+      if (across) { box(p, c, -s * w * .14, y + .2, 0, w * .66, .08, l - .08, 1); box(p, '#ddd2b8', s * w * .36, y + .2, 0, w * .18, .1, l * .66, 1); if (st > (y > 1 ? 0 : y > .5 ? 1 : 2)) { p.ball(['#e8b088', '#c08860', '#8a5a3a'][R() * 3 | 0], s * w * .32, y + .36, 0, .19, .16, .95); p.ball(['#3a2620', '#6a4a30', '#8a5a3a'][R() * 3 | 0], s * w * .38, y + .4, 0, .13, .12, .8); hump(c, c, -s * w * .12, y + .26, 0, w * .56, l * .46); } }
+      else { box(p, c, 0, y + .2, -l * .14, w - .08, .08, l * .66, 1); box(p, '#ddd2b8', 0, y + .2, l * .36, w * .66, .1, l * .18, 1); if (st > (y > 1 ? 0 : y > .5 ? 1 : 2)) { p.ball(['#e8b088', '#c08860', '#8a5a3a'][R() * 3 | 0], 0, y + .36, l * .32, .19, .16, .95); p.ball(['#3a2620', '#6a4a30', '#8a5a3a'][R() * 3 | 0], 0, y + .42, l * .37, .14, .12, .8); hump(c, c, 0, y + .26, -l * .12, w * .5, l * .56); } } }
+    for (const a of [-1, 1]) for (const z of [-1, 1]) box(p, '#6a4a30', a * (w / 2 - .05), 0, z * (l / 2 - .05), .1, 1.55, .1, 1); return p.done(); }
   if (k === 'bunk') { const p = P(30, 26, 18), s = o.side; for (const z of [-.45, .45]) p.bone('#5a3a26', [s * .4, 0, z], [s * .4, 1.1, z], .05); p.bone('#5a3a26', [s * .4, 1.05, -.5], [s * .4, 1.05, .5], .05);
     const c = st ? '#8a7a68' : '#c8b898'; p.quad(c, [s * .4, 1, -.45], [s * .4, 1, .45], [-s * .45, .55, .4], [-s * .45, .55, -.4], .7); p.quad(c, [-s * .45, .55, -.4], [-s * .45, .55, .4], [s * .4, .72, .45], [s * .4, .72, -.45], .9); if (st) p.ball('#3a6a9a', -s * .05, .72, 0, .28, .18, .35); return p.done(); }
   // things you build. st: 1 when the furnace burns
