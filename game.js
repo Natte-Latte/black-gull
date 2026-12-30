@@ -101,6 +101,13 @@ function crewSync() {
     D.crew.push(c); }
   mateJoin(); if (D.grid) for (const c of D.crew) { if (c.role === 'nest' || c.role === 'mate') continue; const h = cellH(D.grid, ...cellOf(D.grid, c.x, c.y)); if (!isNaN(h)) c.h = h; if (c.fresh) { [c.x, c.y] = deckSpot(); c.fresh = 0; } }
 }
+const warm = { id: '', D: null, run: null };
+function* shoreSteps(d, p) { const sc = { geo: coveGeo(d.g, p) }; yield; const s = coveGround(d.g, sc.geo, 1); yield; for (const _ of s.lift) yield; sc.ground = s.end(); yield; sc.props = sceneProps(d.g, sc.geo); yield; const F_ = view.nodeF || (view.nodeF = {}); for (const n of sc.geo.nodes) { const gone = nodeGone(sc.geo, n), k = n.k + n.v + gone; if (!F_[k]) { F_[k] = nodePix(n.k, n.v, gone); nodeShade(n.k, gone); yield; } } d.scenes[p.id] = sc; }
+function shoreReady(id) { if (D.scenes[id]?.props) return; if (warm.id !== id || warm.D !== D) Object.assign(warm, { id, D, run: shoreSteps(D, PORT(id)) }); for (const _ of warm.run); warm.run = null; warm.id = ''; }
+function warmShore() { // called once for every picture drawn
+  if (me.docked || D.boarding || helm === null) return; if (warm.run && warm.D === D) { if (warm.run.next().done) { warm.run = null; warm.id = ''; } return; } if ((warm.n = (warm.n || 0) + 1) % 20) return;
+  let best = null, bd = dockR() + 1.6; for (const p of [...PORTS, ...ISLES]) { const d = Math.hypot((p.cx ?? p.x) - me.x, (p.cy ?? p.y) - me.y); if (d < bd && !D.scenes[p.id]?.props) { bd = d; best = p; } } if (best) Object.assign(warm, { id: best.id, D, run: shoreSteps(D, best) });
+}
 function setAshore(on) {
   D.inCave = 0; D.chop = null; D.ashore = on; if (on) { const p = PORT(me.docked) || HOME, sc = D.scenes[p.id] || (D.scenes[p.id] = { geo: coveGeo(D.g, p) }); if (!sc.ground) { sc.ground = coveGround(D.g, sc.geo); sc.props = sceneProps(D.g, sc.geo); } D.cove = sc.geo; D.coveSpr = { ground: sc.ground, props: sc.props }; if (D.sceneId !== p.id) { D.sceneId = p.id; D.npcs = []; } }
   syncBuilt(); if (!D.crew.length) crewSync(); if (on && !D.npcs.length) spawnNpcs();
@@ -113,7 +120,7 @@ const TOWNSFOLK = [['#d8b8d8', '#5a4a3a', '#5a3a28'], ['#a8c8e8', '#3a3a4a', '#3
 const SOLDIER = { shirt: '#c4282a', pants: '#f4f4f4', hat: '#1a1422', band: '#1a1422', skin: '#e8b088' };
 function spawnNpcs() {
   const c = D.cove, at = (x, z) => [x * PPM, -z * PPM]; D.npcs = []; if (c.wild) return;
-  const cast = Object.entries(CAST).find(([, v]) => v.port === (c.town ? c.port.id : 'cove')); if (cast) { const [k, v] = cast, [px, py] = at(c.town ? c.xw + 23.6 : c.xw + 24, c.town ? -17.4 : -1.2); D.npcs.push({ x: px, y: py, h: c.hq, dir: 0, idle: 1, look: v.look, quiet: 99, story: k, soldier: 1 }); }
+  const cast = Object.entries(CAST).find(([, v]) => v.port === (c.town ? c.port.id : 'cove')); if (cast) { const [k, v] = cast, [px, py] = at(c.town ? c.xw + 23.6 : c.xw + 24, c.town ? -17.4 : -1.2); D.npcs.push({ x: px, y: py, h: c.gy(px / PPM, -py / PPM), dir: 0, idle: 1, look: v.look, quiet: 99, story: k, soldier: 1 }); }
   if (c.town) { [[c.xw + 28.6, -1.9, 0], [c.xw + 31.4, -1.9, 0], [c.mouth - 2.2, c.cliff - 2.2, 0], [c.mouth + 2.2, c.cliff - 2.2, 0]].forEach(([x, z, dir]) => { const [px, py] = at(x, z); D.npcs.push({ x: px, y: py, h: c.hq, dir, idle: 1, look: SOLDIER, quiet: 99, soldier: 1 }); });
     for (let i = 0; i < 9; i++) { const [px, py] = at(...c.spots[(i * 4 + 2) % c.spots.length]); D.npcs.push({ x: px, y: py, h: c.hq, dir: 0, wait: Math.random() * 4, look: TOWNSFOLK[i % 5], quiet: 2 + i * 2, town: 1 }); } return; }
   [[c.xw + 9.2, -3, 3], [c.xw + 13.4, -3, 2], [c.xw + 11.3, -5.4, 1], [c.xw + 17.4, -.5, 0]].forEach(([x, z, dir], i) => { const [px, py] = at(x, z); D.npcs.push({ x: px, y: py, h: c.hq, dir, sit: 1, look: LOOKS[(i + 4) % 8], quiet: i * 3 }); });
@@ -144,7 +151,7 @@ function goldChest() { pause('CAPTAIN\u2019S CHEST', [el('p', 'big', `${gp(save.
 function useThing(o) { if (D.boarding) { if (o.k === 'chest') takeStrongbox(); return; } if (o.k === 'node') { D.chop = o.n; D.chopT = .3; } else if (o.k === 'built') useBuilt(o); else if (o.k === 'hatch') takeStairs(1); else if (o.k === 'stairs') takeStairs(0); else if (o.k === 'gold') goldChest(); else if (o.k === 'wheel') takeHelm(); else if (o.k === 'mate') mateOrders(); else if (o.k === 'inn') innTalk(o.who); else if (o.k === 'mine') throughMouth(1); else if (o.k === 'tavern') enterInn(); else if (o.k === 'yard') { if (D.cove.town) townYard(); else yard(); } else if (o.k === 'cave') coveDrawer(); else if (o.k === 'market') market(); else if (o.k === 'governor') governor(); else if (o.k === 'talk') talk(o.who); }
 function walkTick(dt) {
   const k = [keys.right - keys.left + walkIn[0], keys.down - keys.up + walkIn[1]], m = Math.hypot(...k); D.stick = m > .15 && !reading && !mapOpen ? k : null; if (D.stick) D.goal = null;
-  D.sails = me.docked ? 0 : me.thr; stepWalker(D, D, dt, Math.max(52, 4.4 * PPM) * (D.onSt ? .42 : 1)); stairsTick();
+  D.sails = me.docked ? 0 : me.thr; const wasX = D.x, wasY = D.y; stepWalker(D, D, dt, Math.max(52, 4.4 * PPM) * (D.onSt ? .42 : 1)); if (gliding() && !D.lv && !onShip(D.x, D.y)) { D.x = wasX; D.y = wasY; } stairsTick();
   chopTick(dt); buildTick(dt); if (D.arrived) { D.arrived = 0; const o = D.goal; D.goal = null; if (o) useThing(o); } if (D.tap) D.tap.t += dt;
   if (D.boarding) { fightTick(dt); if (!D.boarding) return; me.u = 0; const xm = D.x / PPM, zm = -D.y / PPM, ch = D.items.find(o => o.k === 'chest'); D.near = ch && Math.hypot(ch.x - xm, ch.z - zm) < 1.7 ? ch : null; return; }
   if (D.inCave === 2) { D.says = D.says.filter(b => (b.t -= dt) > 0); innTick(dt); return; }
@@ -170,17 +177,17 @@ function tapAt(clientX, clientY) {
   const quill = !D.lv && !D.boarding && !D.inCave && mateMan(); if (quill) { const px = ox + quill.x, py = oy + quill.y * DS - quill.h * DC * PPM; if (Math.abs(sx - px) < 7 && sy > py - 22 && sy < py + 4) { bd = 0; best = { k: 'mate', x: quill.x / PPM, z: -quill.y / PPM - 1.1, h: quill.h }; } }
   for (const o of D.lv ? D.bItems : D.items) { if (!['wheel', 'gun', 'chest', 'hatch', 'gold', 'stairs', 'built'].includes(o.k)) continue; const [px, py] = P(o.x, o.z, o.h || 0), d = Math.hypot(sx - px, (sy - (py - (o.k === 'hatch' || o.k === 'stairs' ? 0 : 7))) * .8); if (d < (o.k === 'wheel' || o.k === 'gold' || o.k === 'stairs' ? 16 : o.k === 'hatch' ? 13 : 11) && d < bd) { bd = d; best = o; } }
   if (D.ashore && !best && !D.lv) for (const c of D.npcs) { if (!c.story) continue; const px = ox + c.x, py = oy + c.y * DS - (c.h || 0) * DC * PPM; if (Math.abs(sx - px) < 10 && sy > py - 18 && sy < py + 4) best = { k: 'talk', who: c.story, x: c.x / PPM, z: -c.y / PPM - 1, h: c.h }; }
-  if (D.ashore && !best && !D.lv) for (const d of D.cove.doors) { const [px, py] = P(d.x, d.z + 1.5, D.cove.hq); if (Math.abs(sx - px) < (d.k === 'cave' ? 22 : 40) && sy > py - (d.k === 'cave' ? 40 : 60) && sy < py + 14) best = d; }
-  if (D.ashore && !best && !D.lv) { let b = 1e9; for (const n of D.cove.nodes) { if (nodeGone(D.cove, n)) continue; const [px, py] = P(n.x, n.z, D.cove.hq), tall = n.k === 'tree' || n.k === 'palm' || n.k === 'giant', up = n.k === 'giant' ? 90 : tall ? 50 : 12, wd = n.k === 'giant' ? 22 : tall ? 13 : 11; if (Math.abs(sx - px) < wd && sy > py - up - 6 && sy < py + 9) { const e = Math.abs(sx - px) + (py - sy > 0 ? (py - sy) * .3 : 0); if (e < b) { b = e; best = { k: 'node', n, x: n.x, z: n.z, h: D.cove.hq }; } } } }
+  if (D.ashore && !best && !D.lv) for (const d of D.cove.doors) { const [px, py] = P(d.x, d.z + 1.5, D.cove.gy(d.x, d.z)); if (Math.abs(sx - px) < (d.k === 'cave' ? 22 : 40) && sy > py - (d.k === 'cave' ? 40 : 60) && sy < py + 14) best = d; }
+  if (D.ashore && !best && !D.lv) { let b = 1e9; for (const n of D.cove.nodes) { if (nodeGone(D.cove, n)) continue; const [px, py] = P(n.x, n.z, D.cove.gy(n.x, n.z)), tall = n.k === 'tree' || n.k === 'palm' || n.k === 'giant', up = n.k === 'giant' ? 90 : tall ? 50 : 12, wd = n.k === 'giant' ? 22 : tall ? 13 : 11; if (Math.abs(sx - px) < wd && sy > py - up - 6 && sy < py + 9) { const e = Math.abs(sx - px) + (py - sy > 0 ? (py - sy) * .3 : 0); if (e < b) { b = e; best = { k: 'node', n, x: n.x, z: n.z, h: D.cove.gy(n.x, n.z) }; } } } }
   const stairs = best?.k === 'hatch' || best?.k === 'stairs'; if (stairs) { takeStairs(best.k === 'hatch' ? 1 : 0); if (D.path?.length) { const [x, y] = D.path[D.path.length - 1]; D.tap = { x, y, h: best.k === 'hatch' ? D.bl.fl : 0, t: 0 }; } return; }
-  let tx, ty, th; if (best) { const [x, z] = useSpot(best); tx = x * PPM; ty = -z * PPM; th = best.h ?? D.cove.hq; }
-  else { const G = D.lv ? D.low : D.grid, x = sx - ox, fl = D.lv ? D.bl.fl : 0; for (let h = D.lv ? 0 : 2.2; h >= -2.8; h -= .05) { const y = (sy - oy + h * DC * PPM) / DS, ch = cellH(G, ...cellOf(G, x, y)); if (!isNaN(ch) && Math.abs(ch - h) < .07) { tx = x; ty = y; th = ch; break; } }
+  let tx, ty, th; if (best) { const [x, z] = useSpot(best); tx = x * PPM; ty = -z * PPM; th = best.h ?? D.cove.gy(x, z); }
+  else { const G = D.lv ? D.low : D.grid, x = sx - ox, fl = D.lv ? D.bl.fl : 0; for (let h = D.lv ? 0 : D.ashore && !D.inCave ? 5.5 : 2.2; h >= -2.8; h -= .05) { const y = (sy - oy + h * DC * PPM) / DS, ch = cellH(G, ...cellOf(G, x, y)); if (!isNaN(ch) && Math.abs(ch - h) < .07) { tx = x; ty = y; th = ch; break; } }
     if (tx == null) { tx = x; ty = (sy - oy + fl * DC * PPM) / DS; th = fl; } }
   const path = route(tx, ty); if (!path) { sfx('tick'); return; }
   D.path = path; D.goal = best; D.tap = { x: tx, y: ty, h: th, t: 0 }; if (!path.length) D.arrived = 1; sfx('tick');
 }
 function walkMode(on) { if (helm === on) view.keep(on ? 1 : -1); helm = !on; w.deck = on ? D : null; if (!!view.zoom !== on) view.size(on); document.body.classList.toggle('walking', on); $('#helm').hidden = on; $('#walk').hidden = !on; if (on) { me.rud = 0; rudIn = 0; wheelA = 0; } const c = view.cam; c.rot = on ? me.h : 0; c.z = on ? deckZoom() : me.d.zoom; c.x = me.x; c.y = me.y; }
-function takeHelm() { if (helm) return; D.lv = 0; D.dn = 0; const [x, z] = useSpot(D.wheel); D.x = x * PPM; D.y = -z * PPM; D.h = D.g.lv(z); D.dir = 1; D.path = null; D.goal = null; pilot.on = 0; pilot.done = 0; walkMode(false); sfx('bell'); if (save.seen === 0) { save.seen = 1; setTimeout(() => toast('TAP MORE SAIL TO GET UNDER WAY', 'good', 4), 600); } }
+function takeHelm() { if (helm || gliding()) return; D.lv = 0; D.dn = 0; const [x, z] = useSpot(D.wheel); D.x = x * PPM; D.y = -z * PPM; D.h = D.g.lv(z); D.dir = 1; D.path = null; D.goal = null; pilot.on = 0; pilot.done = 0; walkMode(false); sfx('bell'); if (save.seen === 0) { save.seen = 1; setTimeout(() => toast('TAP MORE SAIL TO GET UNDER WAY', 'good', 4), 600); } }
 function leaveHelm() { if (!helm) return; const [x, z] = useSpot(D.wheel); D.x = x * PPM; D.y = -z * PPM; D.h = D.g.lv(z); D.dir = 0; D.armed = false; D.path = null; walkMode(true); if (!me.docked && me.thr > 0) { pilot.sail = me.thr; pilotGo(w.target ? 'course' : 'hold', 1); } }
 function makePals() { w.pals = []; for (const [dx, dy, i] of [[-.3, .08, 2], [.28, -.05, 1], [-.25, -.22, 1], [.3, .2, 0]]) { const x = HOME.x + dx, y = HOME.y + dy; if (w.pals.length < 2 && !isLand(x, y) && field(x, y) < 70) w.pals.push({ d: SHIPS[i], x, y, h: dx * 9 + dy * 5, u: 0, pal: 1, flag: '#1a1422' }); } }
 
@@ -208,7 +215,7 @@ function step(dt) {
     if (inStorm) once('storm', 'STORM! HOLD YOUR COURSE', 'warn', 3);
     const R = dockR(); w.dockR = R; let ring = null, best = 1e9; for (const p of [...PORTS, ...ISLES]) { const dd = p.wild ? Math.max(.01, Math.hypot(p.cx - me.x, p.cy - me.y) - .36) : Math.hypot(p.x - me.x, p.y - me.y); if (dd < R && dd < best) { best = dd; ring = p; } } w.ring = ring;
     if (ring && !ring.home && !ring.wild) { if (save.wanted >= 2) once('fort' + ring.id, `${ring.name.toUpperCase()}'S FORT IS FIRING ON YOU! LOSE YOUR WANTED STARS FIRST`, 'warn', 3.5, 20); else tip('town', 'TAP DOCK TO VISIT THE TOWN: SELL CARGO, FIND JOBS IN THE TAVERN', 4.5); }
-    forts(dt);
+    forts(dt); dockSelf();
     save.x = me.x; save.y = me.y; save.h = me.h;
   } else { w.ring = null; quay(dt); }
   agroundT -= dt; reload[-1] -= dt; reload[1] -= dt; save.wanted = Math.max(0, save.wanted - dt / 120);
@@ -401,20 +408,26 @@ function storms(dt) {
 }
 
 /* ---------- the cove: bank, repair, the shipwright ---------- */
-function dockAt() { if (me.docked || !w.ring || (!w.ring.home && !w.ring.wild && save.wanted >= 2)) return; const p = w.ring.wild ? shoreSpot(w.ring, me.x, me.y) : w.ring; me.thr = 0; dock = { p, t: 0, x: me.x, y: me.y, h0: me.h, h1: dockH(p) }; me.docked = save.docked = p.id; sfx('bell'); }
+/* Coming in: the deck view opens at once with the shore still out of sight to starboard, and she glides in sideways until it lies alongside. The view works out where the shore is from how far she still has to go, so land and water slide by together */
+const GLIDE = 2.6, gliding = () => !!me.docked && !!dock && !dock.on;
+function dockAt() {
+  if (me.docked || D.lv || D.build || !w.ring || (!w.ring.home && !w.ring.wild && save.wanted >= 2)) return; const p = w.ring.wild ? shoreSpot(w.ring, me.x, me.y) : w.ring; shoreReady(p.id); if (!helm) view.keep(0);
+  me.thr = 0; me.rud = 0; pilot.on = 0; pilot.dock = 0; me.h = save.h = dockH(p); me.docked = save.docked = p.id; save.x = p.x; save.y = p.y; dock = { p, t: 0, L: view.W * .5 + 70 }; glide(0); D.path = null; D.goal = null; setAshore(true); if (helm) leaveHelm(); const c = view.cam; c.x = me.x; c.y = me.y; c.rot = me.h; sfx('splash'); keep();
+}
+function glide(q) { const z = deckZoom(), k = (1 - q) ** 1.9, a = dock.L * k / z, b = 46 * k / z, p = dock.p; me.x = p.x - Math.cos(me.h) * a - Math.sin(me.h) * b; me.y = p.y - Math.sin(me.h) * a + Math.cos(me.h) * b; me.u = me.d.speed * .55 * (1 - q) ** 1.3; }
 let coveNews = [];
 function quay(dt) {
-  if (!dock) { dock = { p: PORT(me.docked) || HOME, t: 9 }; } dock.t += dt; me.u = 0;
-  if (dock.t < 1.2 && dock.x != null) { const q = Math.min(1, dock.t / 1.1), s = q * q * (3 - 2 * q), p = dock.p; me.x = lerp(dock.x, p.x, s); me.y = lerp(dock.y, p.y, s); me.h = dock.h0 + angDiff(dock.h0, dock.h1) * s; if (dock.t + dt >= 1.2 || q >= 1) arrived(); return; }
+  if (!dock) dock = { p: PORT(me.docked) || HOME, t: 9, on: 1 }; dock.t += dt;
+  if (!dock.on) { glide(Math.min(1, dock.t / GLIDE)); if (D.path?.length && !onShip(...D.path[D.path.length - 1])) { D.path = null; D.goal = null; } if (dock.t >= GLIDE) arrived(); return; } me.u = 0;
   if (helm && me.thr > 0) castOff();
 }
 function arrived() {
-  dock.t = 9; coveNews = []; const p = dock.p; sfx('bell'); setAshore(true); leaveHelm(); if (!p.home) { big(p.name.toUpperCase(), p.wild ? p.line : '', 2.4); keep(); return; }
+  dock.on = 1; me.u = 0; coveNews = []; const p = dock.p; me.x = p.x; me.y = p.y; sfx('bell'); sfx('thud'); if (!p.home) { big(p.name.toUpperCase(), p.wild ? p.line : '', 2.4); keep(); return; }
   const got = save.gold, dmg = maxHp() - me.hp, said = []; save.bank += got; save.gold = 0; if (got > 0) { said.push('safe in the treasure cave'); sfx('coins'); }
   if (dmg > 0) { const cost = Math.min(save.bank, Math.round(dmg * .5)); save.bank -= cost; me.hp = save.hp = maxHp(); said.push(cost ? `hull mended for ${num(cost)}` : 'hull mended'); }
   if (save.wanted > 0) save.wanted = Math.max(0, save.wanted - 2); const line = said.join(', '); big(got > 0 ? `+${gp(got)}` : 'GULL COVE', line && line[0].toUpperCase() + line.slice(1), 2.6); keep();
 }
-function castOff() { dock = null; me.docked = save.docked = ''; setAshore(false); closeDrawer(); keep(); toast('CAST OFF!', '', 1.5); }
+function castOff() { if (!helm) view.keep(0); dock = null; pilot.dock = 0; me.docked = save.docked = ''; setAshore(false); closeDrawer(); keep(); toast('CAST OFF!', '', 1.5); }
 function coveDrawer() {
   closeDrawer(); text($('#cove h2'), 'Treasure Cave'); const b = $('#coveBody'), kids = [el('p', 'big', `${gp(save.bank)} banked`)]; for (const n of coveNews) kids.push(el('p', '', n));
   kids.push(btn('Shipwright', yard, 'brass'), btn('Back aboard', closeDrawer, 'brass')); b.replaceChildren(...kids); $('#cove').hidden = false;
@@ -444,12 +457,12 @@ function fitOut() {
   drawer('SHIPWRIGHT', kids); reading = true;
 }
 function buy(d) { if (save.bank < d.price || save.fleet.includes(d.id) || !me.docked) return; save.bank -= d.price; save.fleet.push(d.id); sfx('buy'); helmShip(d); big('NEW SHIP!', d.name, 2.4); yard(); }
-function helmShip(d) { D.build = null;  const was = D && !onShip(D.x, D.y) ? D.near?.k || 'yard' : null; save.ship = d.id; me.d = d; refit(); me.hp = save.hp = maxHp(); D = makeDeck(d); setAshore(!!me.docked); if (was && D.ashore) { const dd = D.cove.doors.find(o => o.k === was) || D.cove.doors[1]; D.x = dd.x * PPM; D.y = -dd.z * PPM; D.h = D.cove.hq; D.armed = true; } walkMode(!helm); view.spr = {}; carryOver(); keep(); }
+function helmShip(d) { D.build = null;  const was = D && !onShip(D.x, D.y) ? D.near?.k || 'yard' : null; save.ship = d.id; me.d = d; refit(); me.hp = save.hp = maxHp(); D = makeDeck(d); setAshore(!!me.docked); if (was && D.ashore) { const dd = D.cove.doors.find(o => o.k === was) || D.cove.doors[1]; D.x = dd.x * PPM; D.y = -dd.z * PPM; D.h = D.cove.gy(dd.x, dd.z); D.armed = true; } walkMode(!helm); view.spr = {}; carryOver(); keep(); }
 function closeDrawer() { reading = false; liveView = null; for (const id of ['#menu', '#cove']) $(id).hidden = true; }
 function wrecked() {
   closeDrawer(); closeMap();
   const lost = save.gold; save.gold = 0; save.sunk++; save.st.ease = Math.min(2.5, (save.st.ease || 0) + .75); save.hands = Math.max(4, crewN() - 4); setTimeout(crewSync, 100); save.wanted = 0; big('SHIPWRECKED!', lost ? `${gp(lost)} went to the bottom` : 'Your crew swam home and rebuilt her', 3); sfx('splash');
-  w.ships = w.ships.filter(s => !s.navy); w.balls = []; w.kegs = []; w.bombs = []; w.loot = []; w.danger = []; me.hook = null; me.holes = []; me.flood = 0; me.x = save.x = HOME.x; me.y = save.y = HOME.y; me.u = 0; me.thr = 0; me.hp = save.hp = maxHp(); me.docked = save.docked = 'cove'; dock = { p: HOME, t: 9 }; me.h = dockH(HOME);
+  w.ships = w.ships.filter(s => !s.navy); w.balls = []; w.kegs = []; w.bombs = []; w.loot = []; w.danger = []; me.hook = null; me.holes = []; me.flood = 0; me.x = save.x = HOME.x; me.y = save.y = HOME.y; me.u = 0; me.thr = 0; me.hp = save.hp = maxHp(); me.docked = save.docked = 'cove'; dock = { p: HOME, t: 9, on: 1 }; me.h = dockH(HOME);
   coveNews = []; setAshore(true); leaveHelm(); keep();
 }
 
@@ -777,7 +790,7 @@ $('#quests').addEventListener('click', () => { wake(); reading ? closeDrawer() :
 function settings() {
   closeDrawer(); const b = $('#menuBody'), dl = el('dl'); for (const [k, v] of [['Gold aboard', gp(save.gold)], ['Banked', gp(save.bank)], ['Fleet', `${save.fleet.length} ship${save.fleet.length > 1 ? 's' : ''}`], ['Ships plundered', num(save.plundered)], ['Shipwrecks', num(save.sunk)], ['Plunder in all', gp(save.earned)]]) dl.append(el('dt', '', k), el('dd', '', v));
   const how = el('p', '', 'On deck or ashore, tap where to walk, or drag. Tap the wheel to sail; tap LEAVE WHEEL to walk again. At the wheel, drag it to steer and set your sails. Quill, your first mate, takes over when you leave the wheel: tap Quill to give orders. Walk into a tavern and talk to people to hire them. When a ship sits in the gold band beside you, tap FIRE on that side. Wait until she is square in the middle of the band for a perfect broadside, and fire along the length of a ship to rake her. Tap the shot button to choose round shot for hulls, chain shot for sails or grapeshot for crews. When an enemy\u2019s band glows red she is about to fire, so turn or slow down. When a merchant gives up, sail alongside and tap BOARD for her gold. Bring gold home to Gull Cove and bank it in the treasure cave: if you sink, the gold aboard is lost. Big hits punch holes in the hull and the sea pours in: your crew bails and patches, and tapping the blue box sends all hands. Land anywhere on a wild island to gather. Walk up to a tree or a rock, or tap it, and your axe or pickaxe comes out by itself. Each island has a cave with better ore for better tools. Open your BAG to craft, and to place what you make on either deck. Tap CREW to give sailors jobs and tune the ship. Plundered ships carry cargo too: sell it at a town market, where prices differ from town to town. While you have fewer than two wanted stars you can dock at any town to trade, buy treasure maps and take bounties in the tavern, repair, or pay the governor for a pardon. Banked gold buys new ships and refits at Gull Cove. Plunder makes you wanted, and navy frigates come hunting. To choose where to sail, tap the bar at the top or the little map in the corner, tap a place, then Set course. Keys: arrows or WASD, Q and E to fire, Space for the gold button, X to leave the wheel, M for the map.');
-  const snd = btn(save.mute ? 'Sound: off' : 'Sound: on', () => { save.mute = save.mute ? 0 : 1; setSound(!save.mute); snd.textContent = save.mute ? 'Sound: off' : 'Sound: on'; keep(); }, 'brass'), reset = btn('New game', () => { if (reset.dataset.sure) { const m = save.mute; save = start0(); save.mute = m; save.seen = 4; save.moved = 1; keep(1); w.ships = []; board(); dock = { p: HOME, t: 9 }; closeDrawer(); toast('A FRESH START IN A SLOOP', 'good'); } else { reset.dataset.sure = 1; reset.textContent = 'Tap again to lose every ship and all your gold'; } }, 'brass');
+  const snd = btn(save.mute ? 'Sound: off' : 'Sound: on', () => { save.mute = save.mute ? 0 : 1; setSound(!save.mute); snd.textContent = save.mute ? 'Sound: off' : 'Sound: on'; keep(); }, 'brass'), reset = btn('New game', () => { if (reset.dataset.sure) { const m = save.mute; save = start0(); save.mute = m; save.seen = 4; save.moved = 1; keep(1); w.ships = []; board(); dock = { p: HOME, t: 9, on: 1 }; closeDrawer(); toast('A FRESH START IN A SLOOP', 'good'); } else { reset.dataset.sure = 1; reset.textContent = 'Tap again to lose every ship and all your gold'; } }, 'brass');
   const pic = btn(GFX.on ? 'Graphics: full' : 'Graphics: simple', () => { GFX.on = !GFX.on && GFX.ok; save.plain = GFX.on ? 0 : 1; keep(); pic.textContent = GFX.on ? 'Graphics: full' : 'Graphics: simple'; }, 'brass'); pic.disabled = !GFX.ok;
   b.replaceChildren(dl, how, snd, pic, reset); $('#menu').hidden = false;
 }
@@ -788,9 +801,9 @@ let cloudIn = 0, db = null, dbBusy = 0, dbWant = 0, dbAt = 0;
 function keep(now) { save.t = Date.now(); if (me) { save.x = me.x; save.y = me.y; save.h = me.h; save.hp = me.hp; } try { localStorage.setItem(KEY_LS, JSON.stringify(save)); } catch { /* fine */ } dbWant = 1; if (now) pushDb(); }
 async function pushDb() { if (!db || dbBusy || !dbWant) return; dbBusy = 1; dbWant = 0; dbAt = Date.now(); try { await db.set(JSON.parse(JSON.stringify(save))); } catch { dbWant = 1; } dbBusy = 0; }
 // everyone starts with nothing. Only the captain's own link, the one ending in ?captain, starts from loot.json
-async function loadLoot() { if (hadSave || !/^\?captain\b/.test(location.search)) return; const q = await fetch('loot.json'); if (!q.ok) return; const r = await q.json(); if (r?.v !== 3) return; save = { ...start0(), ...r }; w.ships = []; board(); dock = me.docked ? { p: PORT(me.docked) || HOME, t: 9 } : null; keep(); }
+async function loadLoot() { if (hadSave || !/^\?captain\b/.test(location.search)) return; const q = await fetch('loot.json'); if (!q.ok) return; const r = await q.json(); if (r?.v !== 3) return; save = { ...start0(), ...r }; w.ships = []; board(); dock = me.docked ? { p: PORT(me.docked) || HOME, t: 9, on: 1 } : null; keep(); }
 (async () => { try { if (!window.claude?.use) return void await loadLoot(); const [d, u] = await Promise.all([window.claude.use('db'), window.claude.use('user')]); if (!d || !u) return; const id = await u.id(); if (!id) return; const ref = d.doc(`data/users/${id}/pirate`), snap = await ref.get();
-  if (snap.exists && !snap.metadata?.fromCache) { const r = JSON.parse(JSON.stringify(snap.data())); if (r && r.v === 3 && (r.t || 0) > (save.t || 0) + 2000 && (T < 30 || (save.plundered === 0 && save.bank < 1))) { const m = save.mute; save = { ...start0(), ...r }; save.mute = m; if (save.st?.v !== 3) save.st = { v: 3, ch: 0, phase: 'offer', base: 0 }; w.ships = []; board(); dock = me.docked ? { p: PORT(me.docked) || HOME, t: 9 } : null; try { localStorage.setItem(KEY_LS, JSON.stringify(save)); } catch { /* fine */ } } } db = ref; dbWant = 1; pushDb(); } catch { /* play on with this browser's save */ } finally { cloudIn = 1; try { makeGood(); rehome(); } catch (e) { console.error(e); } } })();
+  if (snap.exists && !snap.metadata?.fromCache) { const r = JSON.parse(JSON.stringify(snap.data())); if (r && r.v === 3 && (r.t || 0) > (save.t || 0) + 2000 && (T < 30 || (save.plundered === 0 && save.bank < 1))) { const m = save.mute; save = { ...start0(), ...r }; save.mute = m; if (save.st?.v !== 3) save.st = { v: 3, ch: 0, phase: 'offer', base: 0 }; w.ships = []; board(); dock = me.docked ? { p: PORT(me.docked) || HOME, t: 9, on: 1 } : null; try { localStorage.setItem(KEY_LS, JSON.stringify(save)); } catch { /* fine */ } } } db = ref; dbWant = 1; pushDb(); } catch { /* play on with this browser's save */ } finally { cloudIn = 1; try { makeGood(); rehome(); } catch (e) { console.error(e); } } })();
 window.claude?.hot?.snapshot?.(() => ({ save }));
 
 /* ---------- keys, gestures, no zooming, no magnifier ---------- */
@@ -825,11 +838,11 @@ function loop(now) {
     const B = D.build; if (B && !B.drag) { const q = clamp((Ls - view.H * .3) / Ls, 0, 1); D.camX = lerp(D.camX || 0, 0, Math.min(1, dt * 4)); D.camY = lerp(D.camY || 0, (-B.z * PPM * DS - (B.lv ? D.bl.fl : 0) * DC * PPM) * q, Math.min(1, dt * 4)); } else if (!B) D.camX = lerp(D.camX || 0, ox, Math.min(1, dt * 4)); if (!B) D.camY = lerp(D.camY || 0, oy, Math.min(1, dt * 4)); tx += (D.camX * co - D.camY * si) / c.z; ty += (D.camX * si + D.camY * co) / c.z; }
   c.x = lerp(c.x, tx, helm ? q : 1); c.y = lerp(c.y, ty, helm ? q : 1); c.z = Math.exp(lerp(Math.log(c.z), Math.log(z), q)); c.rot += angDiff(c.rot, rot) * q; if (Math.abs(c.z - z) < .02) c.z = z;
   if (view.shake > .2 && !calm) { cv.style.transform = view.tc.style.transform = `translate(${Math.round((Math.random() - .5) * view.shake * 2)}px,${Math.round((Math.random() - .5) * view.shake * 2)}px)`; view.shake *= Math.pow(.02, dt); } else if (cv.style.transform) { cv.style.transform = view.tc.style.transform = ''; view.shake = 0; }
-  w.myD = myD; w.smelt = fireLit() ? 1 : 0; if (reading) { fireView?.tick(dt); liveView?.(); } else fireView = null; if (mapOpen && (chartT += dt) > .4) { chartT = 0; mapDirty = true; } w.gold = save.gold; w.cap = holdCap(); w.crates = crates(); w.ccap = cargoCap(); w.calmSky = battleT > 0; GFX.watch(dt); if (!mapOpen) { view.draw(w); view.blend(dt); view.words(); } else if (mapDirty) drawMap(); settle(); panels(dt); soundTick(Math.max(0, me.u) / me.d.speed, me.thr, me.docked ? 'cove' : battleT > 0 || w.ships.some(s => s.navy && !s.sink && Math.hypot(s.x - me.x, s.y - me.y) < 2.5) ? 'battle' : 'sea');
+  w.myD = myD; w.smelt = fireLit() ? 1 : 0; if (reading) { fireView?.tick(dt); liveView?.(); } else fireView = null; if (mapOpen && (chartT += dt) > .4) { chartT = 0; mapDirty = true; } w.gold = save.gold; w.cap = holdCap(); w.crates = crates(); w.ccap = cargoCap(); w.calmSky = battleT > 0; GFX.watch(dt); warmShore(); if (!mapOpen) { view.draw(w); view.blend(dt); view.words(); } else if (mapDirty) drawMap(); settle(); panels(dt); soundTick(Math.max(0, me.u) / me.d.speed, me.thr, me.docked ? 'cove' : battleT > 0 || w.ships.some(s => s.navy && !s.sink && Math.hypot(s.x - me.x, s.y - me.y) < 2.5) ? 'battle' : 'sea');
   saveT += dt; if (saveT > 5) { saveT = 0; keep(); } if (db && dbWant && Date.now() - dbAt > 20e3) pushDb();
 }
 function boot(data) {
-  const h = data?.save; if (h && h.v === 3 && (h.t || 0) >= (save.t || 0)) save = { ...save, ...h }; setSound(!save.mute); if (save.plain) GFX.on = false; board(); if (me.docked) dock = { p: PORT(me.docked) || HOME, t: 9 }; drawWheel(0); if (cloudIn) { makeGood(); rehome(); }
+  const h = data?.save; if (h && h.v === 3 && (h.t || 0) >= (save.t || 0)) save = { ...save, ...h }; setSound(!save.mute); if (save.plain) GFX.on = false; board(); if (me.docked) dock = { p: PORT(me.docked) || HOME, t: 9, on: 1 }; drawWheel(0); if (cloudIn) { makeGood(); rehome(); }
   setTimeout(() => $('#title').classList.add('gone'), 2600); setTimeout(() => $('#title').hidden = true, 4200);
   requestAnimationFrame(loop); document.fonts?.load('16px "Jersey 15"').then(() => { view.spr = {}; labels.clear(); mapDirty = true; });
 }

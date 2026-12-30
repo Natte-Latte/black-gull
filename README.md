@@ -22,6 +22,7 @@ On a phone, open the page and use Add to Home Screen. It gets its own icon and o
 | `deck.js`, `mate.js` | the ship's decks, the first mate and the furnace |
 | `bag.js`, `life.js` | items, crafting, placing things, crew |
 | `town.js`, `isles.js`, `inn.js` | towns, wild islands and taverns |
+| `hills.js` | the terraces, paths and rock faces of the islands, and the grain on every surface |
 | `grot.js` | cliffs, the skull, the waterfall and the caves |
 | `world.js`, `view.js`, `pix.js`, `gfx.js`, `sound.js` | the map, drawing and sound |
 | `make-icon.py` | draws the home screen icon |

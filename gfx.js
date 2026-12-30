@@ -21,13 +21,13 @@ void main(){
   vec2 fc=gl_FragCoord.xy, s=vec2(fc.x-.5-R.x*.5, R.y*.5-fc.y+.5); float co=cos(rot), si=sin(rot); vec2 w=cam+vec2(s.x*co-s.y*si, s.x*si+s.y*co)/Z; float by=bayer(vec2(fc.x,R.y-fc.y));
   vec4 m=texture2D(M,w/MS); float F=m.r*255., S=m.a; if(calm>.5){ F=0.; S=.25; } float e=calm>.5?0.:F+(nz(w*64.)-.5)*115.; vec3 V=normalize(vec3(0.,-.25,1.)), H=normalize(sun+V), col;
   if(e>128. && calm<.5){
-    float t=(e-128.)/127., wob=(nz(w*6.)-.5)*5.6, lon=w.x-100., lat=67.-w.y+wob, inl=smoothstep(.42,.95,S), mt=smoothstep(.42,.72,nz(w*3.3+31.)); float rise=.35+.9*inl*mt+.45*inl;
+    float t=(e-128.)/127., wob=(nz(w*6.)-.5)*5.6, lon=w.x-100., lat=67.-w.y+wob, inl=smoothstep(.42,.95,S), mt=smoothstep(.42,.72,nz(w*3.3+31.)); float rise=.5+1.15*inl*mt+.6*inl;
     vec3 h=land(w*1.0, rise); vec2 gr=vec2(h.y*co+h.z*si, -(-h.y*si+h.z*co)); vec3 n=normalize(vec3(-gr*1.05,1.)); float steep=1.-n.z, up=h.x*.8+inl*.62*mt;
     vec3 lo=vec3(.20,.39,.18), hi=vec3(.40,.58,.27); if(lat>57.||lat<-40.){ lo=vec3(.50,.56,.52); hi=vec3(.80,.84,.82); } else if((lat>14.&&lat<32.&&lon>-18.)||(lat>26.&&lat<33.&&lon>-18.&&lon<36.)){ lo=vec3(.70,.49,.27); hi=vec3(.88,.70,.44); } else if((lat>30.&&lat<37.&&lon>-10.&&lon<36.)||lat<-30.){ lo=vec3(.50,.47,.27); hi=vec3(.70,.65,.40); } else if(abs(lat)<20.){ lo=vec3(.14,.34,.17); hi=vec3(.33,.52,.23); }
     vec3 alb=mix(lo,hi,clamp(.5+h.x*.9+(nz(w*22.)-.5)*.9,0.,1.)); float rough=.9; vec3 rock=mix(vec3(.36,.31,.28),vec3(.55,.49,.43),nz(w*50.));
     float rk=smoothstep(.27,.46,steep+(nz(w*40.)-.5)*.1); alb=mix(alb,rock,rk); rough=mix(rough,.6,rk); float sn=smoothstep(.70,.86,up+(nz(w*30.)-.5)*.12)*smoothstep(12.,32.,abs(lat)+mt*8.); alb=mix(alb,vec3(.93,.95,.98),sn); rough=mix(rough,.45,sn);
     float beach=1.-smoothstep(.10,.18,t); if(lat<57.){ alb=mix(alb,mix(vec3(.80,.69,.48),vec3(.93,.84,.63),nz(w*70.)),beach); n=normalize(mix(n,vec3(0,0,1),beach*.8)); rough=mix(rough,.95,beach); float wet=1.-smoothstep(.0,.05,t); alb*=1.-.3*wet; rough=mix(rough,.35,wet); }
-    float ao=clamp(.80+h.x*.75,.45,1.15), df=max(dot(n,sun),0.); float lv=(df*1.12)*ao; lv=floor(lv*7.+by*1.1+.5)/7.; vec3 F0=vec3(.04); float sp=min(ggx(n,H,rough),4.)*.05; col=alb*(sunC*lv+skyC*ao*.55)+sunC*sp*F0*8.;
+    float ao=clamp(.80+h.x*.75,.45,1.15), df=max(dot(n,sun),0.); float lv=(df*1.12)*ao; alb*=.80+.40*nz(w*150.)*.6+.16*nz(w*330.+40.); lv=floor(lv*7.+by*1.1+.5)/7.; vec3 F0=vec3(.04); float sp=min(ggx(n,H,rough),4.)*.05; col=alb*(sunC*lv+skyC*ao*.55)+sunC*sp*F0*8.;
   } else {
     // long rolling swells with finer waves riding on them, all smooth; the light only sparkles in loose patches
     float amp=calm>.5?.35:1.+wild*.8; vec2 g=vec2(0); float hh=0., big=0., L=1.9; vec2 d=normalize(vec2(1.,.55)), wp=vec2(nz(w*5.),nz(w*5.+61.))-.5; for(int i=0;i<7;i++){ float k=6.2832/L, vis=smoothstep(4.,12.,L*Z), sp=.17*sqrt(L)*k; vec2 q=w+wp*(.16+L*.35); float ph=dot(q,d)*k-T*sp+float(i)*1.7, a=.013*L*amp*vis; float pk=exp(sin(ph)-1.); hh+=pk*a*(i==0?.7:1.6); if(i==0) big=pk; else if(i==1) big=big*.75+pk*.35; g+=d*k*a*cos(ph)*pk*2.2; L*=.58; d=mat2(.76,-.65,.65,.76)*d; }

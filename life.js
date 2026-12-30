@@ -146,7 +146,7 @@ function hands(dt) {
 function back(c) { c.task = null; c.lv = 0; c.path = null; c.wait = 1; if (c.role === 'gun' && c.x0g != null) c.path = findPath(D, c.x, c.y, c.x0g, c.y0g); }
 
 /* ---------- what you build aboard ---------- */
-const matRow = () => { const r = el('div', 'mats'); for (const k of Object.keys(MATS)) if (RAW.includes(k) || have(k)) { const q = el('span'); const d = el('i'); d.style.background = MATS[k][1]; q.append(d, el('b', '', String(have(k))), MATS[k][0]); r.append(q); } return r; };
+const matRow = () => { const r = el('div', 'mats'); for (const k of Object.keys(MATS)) if (RAW.includes(k) || have(k)) { const q = el('span'); const d = el('i'); d.style.background = MATS[k][1]; q.append(d, el('b', '', String(have(k))), MATS[k][0]); const c = casks().reduce((a, i) => a + countIn(i, k), 0); if (c) q.append(el('small', '', `${c} in barrels`)); r.append(q); } return r; };
 const card = (title, lines, b, on, pic) => { const a = el('div', 'part np' + (on ? ' on' : '')), t = el('div'); t.append(el('b', '', title)); for (const [s, c] of lines) if (s) t.append(el('p', c || '', s)); if (pic) { a.classList.remove('np'); a.append(pic); } a.append(t); if (b) a.append(b); return a; }, keepScroll = f => { const y = $('#coveBody').scrollTop; f(); $('#coveBody').scrollTop = y; };
 function pause(title, kids) { drawer(title, kids); reading = true; }
 function bench(o) {

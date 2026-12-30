@@ -16,7 +16,7 @@ function innFolk(c) { // who is in tonight. New faces turn up every few minutes
   { const near = pick(PORTS.filter(q => !q.home && q.x < 45 && q !== c.port)); T0.bounty = { near: near.id, name: pick(NAMES), reward: Math.round((500 + Math.random() * 400) * (1 + t * .8)) }; } T0.slot = slot; return T0.folk = F;
 }
 function enterInn() { const c = D.cove, r = c.inn; if (!r) return; innFolk(c); D.inCave = 2; D.path = null; D.goal = null; D.near = null; D.chop = null; D.trail = []; D.says = []; D.x = r.X * PPM; D.y = -(r.Z + .9) * PPM; D.dir = 1; D.h = c.hq; D.camX = D.x; D.camY = D.y * DS - c.hq * DC * PPM; view.fade = .45; sfx('thud'); }
-function leaveInn() { const d = D.cove.doors.find(o => o.k === 'tavern'); D.inCave = 0; D.path = null; D.goal = null; D.near = null; D.says = []; D.x = d.x * PPM; D.y = -(d.z - .3) * PPM; D.dir = 0; D.h = D.cove.hq; D.camX = D.x; D.camY = D.y * DS - D.cove.hq * DC * PPM; view.fade = .45; sfx('thud'); }
+function leaveInn() { const d = D.cove.doors.find(o => o.k === 'tavern'); D.inCave = 0; D.path = null; D.goal = null; D.near = null; D.says = []; D.x = d.x * PPM; D.y = -(d.z - .3) * PPM; D.dir = 0; D.h = D.cove.gy(d.x, d.z); D.camX = D.x; D.camY = D.y * DS - D.cove.hq * DC * PPM; view.fade = .45; sfx('thud'); }
 const innLabel = p => p.kind === 'keeper' ? 'TALK TO THE KEEPER' : p.kind === 'chart' ? 'TALK TO THE CHART SELLER' : p.kind === 'merchant' ? 'TALK TO THE MERCHANT' : `TALK TO ${p.name.toUpperCase()}`;
 const innThing = p => { const r = D.cove.inn; let x = p.x / PPM, z = -p.y / PPM; if (p.spot) [x, z] = [r.X + p.spot[0], r.Z + p.spot[1]]; else { z -= 1; if (p.dir === 1 && p.kind !== 'merchant') z -= .1; } return { k: 'inn', who: p, x, z, h: D.cove.hq, label: innLabel(p) }; };
 function innTick(dt) {

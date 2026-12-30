@@ -1,0 +1,4 @@
+// node land.js ids: the whole of an island in one picture, with your captain at the landing
+(async()=>{const ids=process.argv[2].split(',');const g=await require('./b')({h:723});const {E,p,w}=g;await w(1500);
+for(const id of ids){const u=await E(`(()=>{Object.assign(save,{ship:'brig',seen:4,docked:'${id}',moved:1,wanted:0});const q=PORT('${id}');save.x=q.x;save.y=q.y;board();setAshore(true);const c=D.cove,W=560,H=760,cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');g.fillStyle='#17586e';g.fillRect(0,0,W,H);const v=Object.create(view);Object.assign(v,{g,W,H,deckAt:[20,H*.62|0],tx:[],seen:0,cv,gT:3});w.deck=D;D.dn=0;v.main=View.prototype.main;v.deck(w);return cv.toDataURL()})()`);require('fs').writeFileSync('/tmp/s_l_'+id+'.png',Buffer.from(u.split(',')[1],'base64'))}
+await g.end()})().catch(e=>{console.log(String(e).slice(0,900));process.exit(1)})

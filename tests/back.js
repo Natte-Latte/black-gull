@@ -1,0 +1,2 @@
+// walk, step by step, from every cave mouth back aboard
+(async()=>{const g=await require('./b')();console.log(await g.E(`(()=>{const o=[];for(const p of ISLES){Object.assign(save,{ship:'brig',docked:p.id,seen:4,moved:1});save.x=p.x;save.y=p.y;board();const c=D.cove;D.x=c.mouth*PPM;D.y=-(c.cliff-2.6)*PPM;D.path=route(0,0);let n=0;while(D.path&&n++<2400){stepWalker(D,D,1/60,52)}o.push(p.id+' '+onShip(D.x,D.y)+' '+(n/60).toFixed(1)+'s')}return o.join(', ')})()`));await g.end()})()
