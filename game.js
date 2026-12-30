@@ -1,6 +1,6 @@
 /* Black Gull: walk the deck, take the wheel, chase merchant ships, fire broadsides, board for gold, dodge the navy, bank at your cove, buy bigger ships. */
 const $ = q => document.querySelector(q), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-buildWorld(); GFX.init();
+
 const view = new View($('#c'), $('#t'));
 const num = n => Math.round(n).toLocaleString('en-US'), gp = n => num(n) + ' gold', text = (e, s) => { if (e.textContent !== s) e.textContent = s; }, pick = a => a[Math.random() * a.length | 0];
 // save.hands is your crew. An older save kept a smaller one in save.crew: it grows to fill the same share of the ship
@@ -801,12 +801,14 @@ $('#gear').addEventListener('click', () => { wake(); $('#menu').hidden ? setting
 
 /* ---------- saving: this browser at once, your Claude account when it answers ---------- */
 let cloudIn = 0, db = null, dbBusy = 0, dbWant = 0, dbAt = 0;
-function keep(now) { save.t = Date.now(); if (me) { save.x = me.x; save.y = me.y; save.h = me.h; save.hp = me.hp; } try { localStorage.setItem(KEY_LS, JSON.stringify(save)); } catch { /* fine */ } dbWant = 1; if (now) pushDb(); }
+let ready; const booted = new Promise(f => ready = f); // kept when the world and your ship are there
+let settled = 0; // nothing is written until the game has started and any earlier save has been read
+function keep(now) { if (!settled) return; save.t = Date.now(); if (me) { save.x = me.x; save.y = me.y; save.h = me.h; save.hp = me.hp; } try { localStorage.setItem(KEY_LS, JSON.stringify(save)); } catch { /* fine */ } dbWant = 1; if (now) pushDb(); }
 async function pushDb() { if (!db || dbBusy || !dbWant) return; dbBusy = 1; dbWant = 0; dbAt = Date.now(); try { await db.set(JSON.parse(JSON.stringify(save))); } catch { dbWant = 1; } dbBusy = 0; }
 // everyone starts with nothing. Only the captain's own link, the one ending in ?captain, starts from loot.json
-async function loadLoot() { if (hadSave || !/^\?captain\b/.test(location.search)) return; const q = await fetch('loot.json'); if (!q.ok) return; const r = await q.json(); if (r?.v !== 3) return; save = { ...start0(), ...rescale(r) }; w.ships = []; board(); dock = me.docked ? { p: PORT(me.docked) || HOME, t: 9, on: 1 } : null; keep(); }
-(async () => { try { if (!window.claude?.use) return void await loadLoot(); const [d, u] = await Promise.all([window.claude.use('db'), window.claude.use('user')]); if (!d || !u) return; const id = await u.id(); if (!id) return; const ref = d.doc(`data/users/${id}/pirate`), snap = await ref.get();
-  if (snap.exists && !snap.metadata?.fromCache) { const r = JSON.parse(JSON.stringify(snap.data())); if (r && r.v === 3 && (r.t || 0) > (save.t || 0) + 2000 && (T < 30 || (save.plundered === 0 && save.bank < 1))) { const m = save.mute; save = { ...start0(), ...rescale(r) }; save.mute = m; if (save.st?.v !== 3) save.st = { v: 3, ch: 0, phase: 'offer', base: 0 }; w.ships = []; board(); dock = me.docked ? { p: PORT(me.docked) || HOME, t: 9, on: 1 } : null; try { localStorage.setItem(KEY_LS, JSON.stringify(save)); } catch { /* fine */ } } } db = ref; dbWant = 1; pushDb(); } catch { /* play on with this browser's save */ } finally { cloudIn = 1; try { makeGood(); rehome(); } catch (e) { console.error(e); } } })();
+async function loadLoot() { if (hadSave || !/^\?captain\b/.test(location.search)) return; let q; for (let n = 0; n < 4 && !q?.ok; n++) { if (n) await new Promise(f => setTimeout(f, 700 * n)); q = await fetch('loot.json').catch(() => null); } /* leaving the page cuts the first try short, and that must not count as a new game */ if (!q?.ok) return; const r = await q.json(); if (r?.v !== 3) return; save = { ...start0(), ...rescale(r) }; w.ships = []; board(); dock = me.docked ? { p: PORT(me.docked) || HOME, t: 9, on: 1 } : null; settled = 1; keep(); }
+(async () => { try { booted.then(() => { if (window.claude?.use) settled = 1; }); if (!window.claude?.use) { await booted; return void await loadLoot(); } const [d, u] = await Promise.all([window.claude.use('db'), window.claude.use('user')]); if (!d || !u) return; const id = await u.id(); if (!id) return; const ref = d.doc(`data/users/${id}/pirate`), snap = await ref.get(); await booted;
+  if (snap.exists && !snap.metadata?.fromCache) { const r = JSON.parse(JSON.stringify(snap.data())); if (r && r.v === 3 && (r.t || 0) > (save.t || 0) + 2000 && (T < 30 || (save.plundered === 0 && save.bank < 1))) { const m = save.mute; save = { ...start0(), ...rescale(r) }; save.mute = m; if (save.st?.v !== 3) save.st = { v: 3, ch: 0, phase: 'offer', base: 0 }; w.ships = []; board(); dock = me.docked ? { p: PORT(me.docked) || HOME, t: 9, on: 1 } : null; try { localStorage.setItem(KEY_LS, JSON.stringify(save)); } catch { /* fine */ } } } db = ref; dbWant = 1; pushDb(); } catch { /* play on with this browser's save */ } finally { await booted; settled = 1; cloudIn = 1; try { makeGood(); rehome(); } catch (e) { console.error(e); } } })();
 window.claude?.hot?.snapshot?.(() => ({ save }));
 
 /* ---------- keys, gestures, no zooming, no magnifier ---------- */
@@ -840,13 +842,17 @@ function loop(now) {
     const off = !onShip(D.x, D.y), Ls = D.g.L * PPM * DS, Bs = D.g.B * PPM, f = off ? 1 : clamp((Ls - view.H * .45) / Ls, 0, 1), ox = off ? D.x : D.x * clamp((Bs - view.W * .7) / Bs, 0, 1), oy = Math.min((D.y * DS - (D.h || 0) * DC * PPM) * f, D.inCave === 1 ? -D.cove.room.z0 * PPM * DS - D.cove.hq * DC * PPM - view.H * .3 : 1e9), co = Math.cos(c.rot), si = Math.sin(c.rot);
     const B = D.build; if (B && !B.drag) { const q = clamp((Ls - view.H * .3) / Ls, 0, 1); D.camX = lerp(D.camX || 0, 0, Math.min(1, dt * 4)); D.camY = lerp(D.camY || 0, (-B.z * PPM * DS - (B.lv ? D.bl.fl : 0) * DC * PPM) * q, Math.min(1, dt * 4)); } else if (!B) D.camX = lerp(D.camX || 0, ox, Math.min(1, dt * 4)); if (!B) D.camY = lerp(D.camY || 0, oy, Math.min(1, dt * 4)); tx += (D.camX * co - D.camY * si) / c.z; ty += (D.camX * si + D.camY * co) / c.z; }
   c.x = lerp(c.x, tx, helm ? q : 1); c.y = lerp(c.y, ty, helm ? q : 1); c.z = Math.exp(lerp(Math.log(c.z), Math.log(z), q)); c.rot += angDiff(c.rot, rot) * q; if (Math.abs(c.z - z) < .02) c.z = z;
-  if (view.shake > .2 && !calm) { cv.style.transform = view.tc.style.transform = `translate(${Math.round((Math.random() - .5) * view.shake * 2)}px,${Math.round((Math.random() - .5) * view.shake * 2)}px)`; view.shake *= Math.pow(.02, dt); } else if (cv.style.transform) { cv.style.transform = view.tc.style.transform = ''; view.shake = 0; }
+  // the picture leans and lifts with the deck, a little larger than the screen so no edge shows
+  { const s = view.sway, on = view.swayK = clamp((view.swayK || 0) + (s && !calm ? dt : -dt) * 1.2, 0, 1), sw = view.swayV || (view.swayV = [0, 0, 0]); for (let i = 0; i < 3; i++) sw[i] = s ? s[i] : sw[i] * Math.exp(-dt * 4); let x = sw[0] * view.k * on, y = sw[1] * view.k * on, t = ''; if (view.shake > .2 && !calm) { x += (Math.random() - .5) * view.shake * 2; y += (Math.random() - .5) * view.shake * 2; view.shake *= Math.pow(.02, dt); } else view.shake = 0;
+    if (on > 0 || view.shake) t = `translate(${x.toFixed(2)}px,${y.toFixed(2)}px) rotate(${(sw[2] * on).toFixed(4)}rad) scale(${(1 + on * .055).toFixed(4)})`; if (cv.style.transform !== t) cv.style.transform = view.tc.style.transform = t; }
   w.myD = myD; w.smelt = fireLit() ? 1 : 0; if (reading) { fireView?.tick(dt); liveView?.(); } else fireView = null; if (mapOpen && (chartT += dt) > .4) { chartT = 0; mapDirty = true; } w.gold = save.gold; w.cap = holdCap(); w.crates = crates(); w.ccap = cargoCap(); w.calmSky = battleT > 0; GFX.watch(dt); warmShore(); if (!mapOpen) { view.draw(w); view.blend(dt); view.words(); } else if (mapDirty) drawMap(); settle(); panels(dt); soundTick(Math.max(0, me.u) / me.d.speed, me.thr, me.docked ? 'cove' : battleT > 0 || w.ships.some(s => s.navy && !s.sink && Math.hypot(s.x - me.x, s.y - me.y) < 2.5) ? 'battle' : 'sea');
   saveT += dt; if (saveT > 5) { saveT = 0; keep(); } if (db && dbWant && Date.now() - dbAt > 20e3) pushDb();
 }
-function boot(data) {
+async function boot(data) {
+  await LOAD.step(.2, 'Drawing the coastlines'); buildWorld(); if (!hadSave) save = start0(); /* the cove's own place is only known once the world is made */ await LOAD.step(.45, 'Filling the sea'); GFX.init(); await LOAD.step(.6, 'Rigging your ship');
   const h = data?.save; if (h && h.v === 3 && (h.t || 0) >= (save.t || 0)) save = { ...save, ...h }; setSound(!save.mute); if (save.plain) GFX.on = false; board(); if (me.docked) dock = { p: PORT(me.docked) || HOME, t: 9, on: 1 }; drawWheel(0); if (cloudIn) { makeGood(); rehome(); }
-  setTimeout(() => $('#title').classList.add('gone'), 2600); setTimeout(() => $('#title').hidden = true, 4200);
+  ready(); await LOAD.step(.78, 'Waking the crew'); chartBase(2 * WS); await LOAD.step(.88, 'Raising the anchor'); try { view.draw(w); } catch (e) { console.error(e); } LOAD.done();
   requestAnimationFrame(loop); document.fonts?.load('16px "Jersey 15"').then(() => { view.spr = {}; labels.clear(); mapDirty = true; });
 }
-window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
+window.claude?.hot?.ready ? window.claude.hot.ready(d => void start(d)) : start(window.claude?.hot?.data ?? {});
+function start(d) { boot(d).catch(e => { console.error(e); LOAD.fail(); }); }

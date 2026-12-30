@@ -437,7 +437,7 @@ function stepWalker(D, c, dt, speed) {
 
 /* ---------- ships at sea: the same hull, rails and decks, with sails set, seen from above at any heading ---------- */
 function seaPix(d, yaw, px, flag = '#1a1422', st = 2, roll = 0, pitch = 0) {
-  const g = shipGeo(d, 1.05); g.deckC = ['#a07a4c', '#ae8656', '#a88050']; const { L, B } = g, ppm = px / L, Hm = g.mastH * 1.2, S = Math.ceil(px * 1.3 + Hm * ppm * 1.3 + 16), p = new Pix(S, S, ppm, S / 2, S / 2 + Hm * ppm * .3, VIEW);
+  const g = shipGeo(d, 1.05); g.deckC = ['#8c7050', '#9a7c58', '#927454']; const { L, B } = g, ppm = px / L, Hm = g.mastH * 1.2, S = Math.ceil(px * 1.3 + Hm * ppm * 1.3 + 16), p = new Pix(S, S, ppm, S / 2, S / 2 + Hm * ppm * .3, VIEW);
   p.yaw = yaw; p.roll = roll; p.tilt = pitch; p.py = g.dh * .62; p.wet = -Math.abs(Math.sin(pitch)) * L * .42; p.dry = 1;
   drawHull(p, g, -L / 2, L / 2); if (g.t) drawQrail(p, g);
   if (g.t >= 2) for (const s of [-1, 1]) for (let z = -L * .3; z < L * .3; z += Math.max(1.8, L / 14)) box(p, '#2a2228', s * g.hw(z) * 1.002, -.75, z, .05, .45, .5, 1); // gunports
@@ -450,5 +450,11 @@ function seaPix(d, yaw, px, flag = '#1a1422', st = 2, roll = 0, pitch = 0) {
     if (i === (g.masts.length === 3 ? 1 : 0)) p.quad(flag, [0, h + .1, z], [0, h + .1, z - B * .7], [0, h - 1.3, z - B * .65], [0, h - 1.2, z], .4); });
   if (d.ram) p.bone('#9aa0b0', [0, .4, L / 2 - .5], [0, .1, L / 2 + L * .11], B * .16, .1); if (d.fig) p.ball(d.fig, 0, g.lv(L / 2) + .5, L / 2 + .6, Math.max(.8, B * .13)); // the ram and the figurehead
   if (st) p.tri(sail, [0, Hm * .75, g.masts[0] + .4], [0, g.lv(L / 2) + 1.6, L / 2 + L * .19], [0, g.lv(L / 2) + 1, g.masts[0] + 1], .8); // the jib
-  const out = p.done(); out.ppm = ppm; return out;
+  const out = p.done('soft'); out.ppm = ppm; return weather(out);
+}
+// sun-bleached and salt-worn: less colour, less contrast and a rougher grain, so she sits in the same light as the shore. sh: the shadow she throws on the water
+function weather(s) {
+  const { w, h, cv } = s, g = cv.getContext('2d', { willReadFrequently: true }), im = g.getImageData(0, 0, w, h), d = im.data, [c2, g2] = [document.createElement('canvas')].map(c => [c, (c.width = w, c.height = h, c.getContext('2d'))])[0], sh = g2.createImageData(w, h);
+  for (let k = 0; k < w * h; k++) { const o = k * 4; if (!d[o + 3]) continue; const x = k % w, y = k / w | 0, R = d[o], G = d[o + 1], B = d[o + 2], L = R * .3 + G * .59 + B * .11, m = (.93 + (NZ[(x * 3 & 255) + (y * 3 & 255) * 256] / 255 - .5) * .3) * (L > 175 ? .93 : 1); d[o] = Math.min(255, (L + (R - L) * .9 + 14) * m); d[o + 1] = Math.min(255, (L + (G - L) * .9 + 10) * m); d[o + 2] = Math.min(255, (L + (B - L) * .84 + 5) * m); sh.data[o] = 6; sh.data[o + 1] = 16; sh.data[o + 2] = 26; sh.data[o + 3] = 100; }
+  g.putImageData(im, 0, 0); g2.putImageData(sh, 0, 0); s.sh = c2; return s;
 }

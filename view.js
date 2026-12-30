@@ -69,9 +69,10 @@ class View {
     zoom(this.old, this.dir > 0 ? 1 + e * .7 : 1, 1 - clamp(e * 1.15, 0, 1)); this.mix = m - Math.min(dt, .05) / (this.dir ? .55 : .8); this.tc.style.opacity = this.mix > 0 ? clamp(e * 2 - 1, 0, 1).toFixed(2) : '';
   }
   draw(w) {
-    this.gT = w.T; const { g, W, H, cam } = this, T = w.T, cx0 = cam.x, cy0 = cam.y;
+    this.gT = w.T; const { g, W, H, cam } = this, T = w.T, cx0 = cam.x, cy0 = cam.y, rot0 = cam.rot;
     if (w.deck) { const m = w.me, [x, y] = this.spot(m.x, m.y); this.deckAt = [this.steady(this, 'dx', x), this.steady(this, 'dy', y)]; // on foot your deck keeps still while the sea slides and swells beneath it
-      if (!m.docked) { const [ro, hv] = this.rock(m, T, w.storms), a = ro * 26, b = hv * 1.8, co = Math.cos(cam.rot), si = Math.sin(cam.rot); cam.x += (a * co - b * si) / cam.z; cam.y += (a * si + b * co) / cam.z; } }
+      this.sway = null; if (!m.docked) { const [ro, hv] = this.rock(m, T, w.storms), mv = .45 + .55 * clamp(m.u / m.d.speed, 0, 1.6), dx = STILL ? 0 : ro * 34 * mv, dy = STILL ? 0 : hv * 2.6 * mv + ro * 5, th = STILL ? 0 : ro * .11 * mv; this.sway = [dx, dy, th]; cam.rot += th; const a = ro * 9 + dx, b = hv * .7 + dy, // the whole picture moves with the hull and the sea is moved back by as much, so it is she that rolls and lifts, not the sea
+         co = Math.cos(cam.rot), si = Math.sin(cam.rot); cam.x += (a * co - b * si) / cam.z; cam.y += (a * si + b * co) / cam.z; } }
     const moored = !!w.deck?.ashore; const fine = GFX.on; if (fine) GFX.sea(this, w, moored); else this.sea(T, moored); g.imageSmoothingEnabled = false;
     if (fine) { const lists = [[], []]; for (const f of w.foam) { const [x, y] = this.at(f.x, f.y), a = f.t / f.life; if (x < 0 || y < 0 || x >= W || y >= H || a < .35 && ((x + y) & 1)) continue; lists[a > .6 ? 1 : 0].push(x, y, f.big && a > .5 ? 2 : 1); } lists.forEach((l, i) => { g.fillStyle = i ? '#f4fcfc' : '#bfe6e6'; for (let j = 0; j < l.length; j += 3) g.fillRect(l[j], l[j + 1], l[j + 2], 1); }); }
     else {
@@ -98,9 +99,9 @@ class View {
     if (w.me?.hook && !w.deck) { const [x0, y0] = this.at(w.me.x, w.me.y), [x1, y1] = this.at(w.me.hook.s.x, w.me.hook.s.y), n = Math.hypot(x1 - x0, y1 - y0); for (let i = 0; i < n; i++) { g.fillStyle = i % 4 < 2 ? '#e8d0a0' : '#8a6a40'; g.fillRect(Math.round(lerp(x0, x1, i / n)), Math.round(lerp(y0, y1, i / n)), 2, 2); } }
     // ships, back to front
     const pals = w.deck?.ashore ? [] : w.pals || [], all = (moored ? [] : w.deck ? [...w.ships, ...pals] : [...w.ships, ...pals, w.me]).map(s => { const [x, y] = this.spot(s.x, s.y); return { s, p: [this.steady(s, 'sx', x), this.steady(s, 'sy', y), y] }; }).sort((a, b) => a.p[1] - b.p[1]), M = 140 * k;
-    for (const { s, p: [x, y, yf] } of all) { if (x < -M || y < -M || x > W + M || y > H + M) continue; const [ro0, hv0] = this.rock(s, T, w.storms), [pt, rl2, up] = this.ride(s, T, w), ro = ro0 * .6 + rl2, hv = hv0 * .5 - up * 5, sp = this.rig(s, s.flag || '#1a1422', s === w.me ? (s.docked ? 0 : s.thr) : s.struck || s.pal || s.looted ? 0 : 2, ro + (s === w.me ? clamp(-s.rud * s.u / s.d.speed, -1, 1) * .14 : 0), pt), bob = this.steady(s, 'by', yf + hv * k) - y;
+    for (const { s, p: [x, y, yf] } of all) { if (x < -M || y < -M || x > W + M || y > H + M) continue; const [ro0, hv0] = this.rock(s, T, w.storms), [pt, rl2, up] = this.ride(s, T, w), ro = ro0 * .6 + rl2, hv = hv0 * .8 - up * 6, sp = this.rig(s, s.flag || '#1a1422', s === w.me ? (s.docked ? 0 : s.thr) : s.struck || s.pal || s.looted ? 0 : 2, ro + (s === w.me ? clamp(-s.rud * s.u / s.d.speed, -1, 1) * .14 : 0), pt), bob = this.steady(s, 'by', yf + hv * k) - y;
       if (s.sink) { g.globalAlpha = Math.max(0, 1 - s.sink); this.sprite(sp, x, y + bob + s.sink * 8 * k, k); g.globalAlpha = 1; continue; }
-      g.save(); g.fillStyle = 'rgba(4,12,32,.3)'; g.beginPath(); g.ellipse(x + (2 + up * 1.5) * k, y + (3 + up * 2) * k, shipPx(s.d) * .5 * k, shipPx(s.d) * (.14 + Math.max(0, up) * .02) * k, s.h - this.cam.rot - Math.PI / 2, 0, 6.2832); g.fill(); g.restore();
+      { const q = Math.max(3, shipPx(s.d) * .07) * k, a = 1 + up * .5; g.drawImage(sp.sh, Math.round(x - sp.ox * k + q * a), Math.round(y - sp.oy * k + q * 1.1 * a), sp.w * k, sp.h * k); }
       this.sprite(sp, x, y + bob, k); s.sp = sp;
       if (s.struck) { const fx = x + 2 * k, fy = y - sp.oy * k + 6 * k; g.fillStyle = '#1a1422'; g.fillRect(fx - 1, fy - 1, 12, 9); g.fillStyle = '#ffffff'; g.fillRect(fx, fy, 10, 7); }
       if (s !== w.me && !s.pal && s.hp < s.max && !s.looted) { const bw = 26, bx = Math.round(x - bw / 2), by = Math.round(y + 10 * k); g.fillStyle = '#1a1422'; g.fillRect(bx - 1, by - 1, bw + 2, 5); g.fillStyle = s.navy ? '#3f8fe0' : '#d92a1c'; g.fillRect(bx, by, Math.max(1, Math.round(bw * s.hp / s.max)), 3); }
@@ -123,7 +124,7 @@ class View {
     if (w.deck) this.deck(w); // your own deck, drawn big
     // a chevron that points to where you are headed
     else if (w.target && w.me) { const m = w.me, [x, y] = this.at(m.x, m.y), [tx, ty] = this.at(w.target.x, w.target.y), D = Math.hypot(tx - x, ty - y); if (D > 40) { const r = shipPx(m.d) * .6 + 12, ux = (tx - x) / D, uy = (ty - y) / D, cx = x + ux * r, cy = y + uy * r; g.fillStyle = '#ffc23a'; for (let t = 0; t < 7; t++) for (const s of [-1, 1]) g.fillRect(Math.round(cx - ux * t * .9 + s * -uy * t * .8), Math.round(cy - uy * t * .9 + s * ux * t * .8), 2, 2); } }
-    if (fine) GFX.post(this, w); cam.x = cx0; cam.y = cy0;
+    if (fine) GFX.post(this, w); cam.x = cx0; cam.y = cy0; cam.rot = rot0; if (!w.deck) this.sway = null;
     if (this.fade > 0) { g.fillStyle = `rgba(6,4,14,${Math.min(1, this.fade * 2.4).toFixed(2)})`; g.fillRect(0, 0, W, H); this.fade -= .03; }
     if (this.flash > 0) { g.fillStyle = `rgba(255,255,255,${this.flash.toFixed(2)})`; g.fillRect(0, 0, W, H); this.flash -= .03; }
   }
@@ -219,6 +220,7 @@ class View {
     if (D.lv) this.ghost(P, D); if (D.lv) this.tapMark(P, D.tap, T);
   }
 }
+const STILL = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ME_LOOK = { shirt: '#d92a1c', coat: '#8a1a14', pants: '#2a2234', hat: '#1a1422', trim: '#ffc23a', skin: '#e8b088' };
 const LOOKS = [['#3f8fe0', '#f4f4f4', '#c8963a'], ['#f4f4f4', '#3a3a4a', '#3fae5a'], ['#3fae5a', '#5a3a28', '#d92a1c'], ['#c8963a', '#2a3a5a', '#f4f4f4'], ['#a8a0c8', '#4a3024', '#ffc23a'], ['#e8dcc0', '#3a2a22', '#3f8fe0'], ['#d86a3a', '#2a2234', '#f4f4f4'], ['#5a8ac8', '#5a4a3a', '#d92a1c'],
   ['#f4f4f4', '#2a3a5a', '#d92a1c'], ['#2a6a6a', '#c8b088', '#1a1422'], ['#8a3a4a', '#3a3a4a', '#e8dcc0'], ['#e8c86a', '#5a3a28', '#2a6a6a'], ['#4a4a5a', '#8a6a48', '#c8963a'], ['#f4f4f4', '#6a3a2a', '#3f8fe0'], ['#7aa84a', '#2a2234', '#ffc23a'], ['#6a4a8a', '#e8dcc0', '#f4f4f4'], ['#c89878', '#2a3a5a', '#3fae5a'], ['#3a4a7a', '#4a3024', '#d86a3a'], ['#f4f4f4', '#4a4a5a', '#8a3a4a'], ['#a85a2a', '#3a2a22', '#a8c8e8']].map(([shirt, pants, band], i) => ({ shirt, pants, band, hat: i % 3 === 0 ? ['#3a2a22', '#5a3a26', '#2a2a3a'][(i / 3 | 0) % 3] : null, skin: ['#e8b088', '#c08860', '#8a5a3a', '#f0c8a0', '#6a4430'][i % 5], beard: i % 4 === 2 ? ['#3a2620', '#a8a0a0', '#a85a2a'][(i >> 2) % 3] : null, stripe: i > 7 && i % 5 === 3 || i === 1 || i === 18 ? '#3f5fa0' : null, patch: i % 7 === 4 }));

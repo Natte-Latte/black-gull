@@ -1,0 +1,10 @@
+const F=require('./e1.js');for(const k in F)delete F[k];
+rep('load.js',"palm(8, hz - 11, 11, '#2a1638'); palm(15, hz - 12, 8, '#2a1638'); palm(Math.round(W * .3), hz - 7, 7, '#2a1638'); palm(Math.round(W * .88), hz - 6, 7, '#40204a'); }","const top = x => { const d = g.getImageData(x, 0, 1, hz + 1).data; for (let y = hz; y > 0; y--) if (!(d[y * 4] < 125 && d[y * 4 + 1] < 65 && d[y * 4 + 2] < 95)) return y + 2; return hz; }; for (const [x, h, c] of [[8, 11, '#2a1638'], [15, 8, '#2a1638'], [Math.round(W * .3), 7, '#2a1638'], [Math.round(W * .9), 7, '#40204a']]) palm(x, top(x), h, c); }");
+rep('load.js',"s = seed; const T = 128, h =","s = seed; const T = Math.max(128, W + 2), h =");
+rep('load.js',"[g, r] = get(id, T * 2, h);","[g, r] = get(id, T * 2, h); box.style.setProperty('--T', T * 2); if (id === 'ldSea3') document.getElementById(id).style.height = h * u + 'px';");
+rep('load.js',"return { step(p, s)","return { at(p) { bar.style.transform = `scaleX(${p})`; }, step(p, s)");
+rep('style.css',"width: calc(var(--u) * 256);","width: calc(var(--u) * var(--T));");
+rep('style.css',"height: 100vh; min-height: 50vh; object-fit: cover; object-position: top left; animation-duration: 9s;","animation-duration: 9s;");
+rep('index.html','<script src="deck.js"></script>','<script src="deck.js"></script><script>LOAD.at(.08)</script>');
+rep('index.html','<script src="life.js"></script>','<script>LOAD.at(.13)</script><script src="life.js"></script>');
+save();

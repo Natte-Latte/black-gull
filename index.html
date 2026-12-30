@@ -13,9 +13,16 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Black Gull">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
+<div id="load" role="status" aria-label="Loading Black Gull">
+  <canvas id="ldSky"></canvas><canvas class="ldBird"></canvas><canvas class="ldBird"></canvas><canvas class="ldBird"></canvas>
+  <canvas id="ldSea1" class="ldSea"></canvas><canvas id="ldGlow"></canvas><div id="ldBoat"><canvas id="ldFlag"></canvas><canvas id="ldShip"></canvas></div><canvas id="ldSea2" class="ldSea"></canvas><canvas id="ldSea3" class="ldSea"></canvas>
+  <div id="ldTop"><h1>Black Gull</h1><p>A pirate's life on the Spanish Main</p></div>
+  <div id="ldLow"><p id="ldCap">Reading the charts</p><div id="ldRail"><u id="ldBar"></u></div></div>
+</div>
+<script src="load.js?v=8"></script>
 <canvas id="c" aria-label="The Caribbean Sea"></canvas><canvas id="t" aria-hidden="true"></canvas>
 
 <div id="ui">
@@ -37,13 +44,12 @@
   <button id="act" hidden>ACT</button>
   <div id="buildbar" class="panel" hidden><b id="bInfo" aria-live="polite"></b><div><button id="bNo">CANCEL</button><button id="bTurn">TURN</button><button id="bYes">PLACE</button></div></div>
   <div id="big" aria-live="polite"></div>
-  <div id="title"><h1>Black Gull</h1><p>A pirate's life on the Spanish Main</p></div>
 </div>
 
 <section id="chart" hidden><header><h2>Chart</h2><i>PINCH TO ZOOM, DRAG TO MOVE</i><button class="x" id="chartX" aria-label="Close the map">✕</button></header><canvas id="chartCv" aria-label="Map of the Atlantic. Pinch to zoom, drag to move, tap a port"></canvas><div id="pick"></div></section>
 <section id="cove" class="drawer" hidden><header><h2>Gull Cove</h2><button class="x" id="coveX" aria-label="Back to your ship">✕</button></header><div id="coveBody"></div></section>
 <section id="menu" class="drawer small" hidden><header><h2>Settings</h2><button class="x" id="menuX" aria-label="Close settings">✕</button></header><div id="menuBody"></div></section>
 
-<script src="world.js?v=7"></script><script src="pix.js?v=7"></script><script src="view.js?v=7"></script><script src="gfx.js?v=7"></script><script src="deck.js?v=7"></script><script src="town.js?v=7"></script><script src="sound.js?v=7"></script><script src="isles.js?v=7"></script><script src="grot.js?v=7"></script><script src="hills.js?v=7"></script><script src="coast.js?v=7"></script><script src="life.js?v=7"></script><script src="bag.js?v=7"></script><script src="mate.js?v=7"></script><script src="inn.js?v=7"></script><script src="game.js?v=7"></script>
+<script src="world.js?v=8"></script><script src="pix.js?v=8"></script><script src="view.js?v=8"></script><script src="gfx.js?v=8"></script><script src="deck.js?v=8"></script><script>LOAD.at(.08)</script><script src="town.js?v=8"></script><script src="sound.js?v=8"></script><script src="isles.js?v=8"></script><script src="grot.js?v=8"></script><script src="hills.js?v=8"></script><script src="coast.js?v=8"></script><script>LOAD.at(.13)</script><script src="life.js?v=8"></script><script src="bag.js?v=8"></script><script src="mate.js?v=8"></script><script src="inn.js?v=8"></script><script src="game.js?v=8"></script>
 </body>
 </html>
