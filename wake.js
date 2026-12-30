@@ -4,7 +4,7 @@
 const WAKE = {
   bufs: {},
   // from open water to thick foam, as [red, green, blue, how solid]. The steps are dithered into each other
-  ramp: (() => { const S = [[60, 140, 170, 0], [84, 162, 184, .3], [118, 192, 204, .5], [160, 218, 222, .7], [206, 238, 236, .87], [240, 250, 248, .96], [255, 255, 255, 1]]; return Uint32Array.from(S, ([r, g, b, a]) => a ? (Math.round(a * 255) << 24 | b << 16 | g << 8 | r) >>> 0 : 0); })(),
+  ramp: (() => { const S = [[50, 124, 156, 0], [58, 134, 164, .22], [76, 152, 180, .36], [100, 176, 194, .5], [130, 198, 210, .62], [166, 218, 224, .73], [214, 238, 238, .84]]; return Uint32Array.from(S, ([r, g, b, a]) => a ? (Math.round(a * 255) << 24 | b << 16 | g << 8 | r) >>> 0 : 0); })(),
   dots: Float32Array.from([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], v => (v + .5) / 16 - .5),
   // the shape of it, by how far aft of the bow: worked out once for each ship, speed, scale and length of wake
   lay(g, go, k, wide, tail) { const key = [g.d.len, Math.round(go * 12), k, wide, tail].join('/'), c = this.cache || (this.cache = new Map()); let q = c.get(key); if (q) return q; go = Math.round(go * 12) / 12; const { L } = g, N = Math.ceil((L * 2.1 + 6) * 4), F = () => new Float32Array(N), t = { N, h: F(), wd: F(), I: F(), A: F(), dc: F(), aw: F(), out: F(), H: F() }, hs = g.hw(-L / 2 + .3) * wide, end = Math.max(2, L * tail * clamp(go * 1.5, 0, 1)), ss = x => (x = clamp(x, 0, 1), x * x * (3 - 2 * x));
@@ -25,14 +25,14 @@ const WAKE = {
     const id = o.id || 'a', b = this.bufs[id] || (this.bufs[id] = { cv: document.createElement('canvas') }); if (b.w !== w || b.h !== h) { b.cv.width = b.w = w; b.cv.height = b.h = h; b.g = b.cv.getContext('2d'); b.im = b.g.createImageData(w, h); b.px = new Uint32Array(b.im.data.buffer); }
     const px = b.px, f1 = 6 / k, f2 = 14 / k, D = o.dist || 0, ip = 1 / ppm, iq = 1 / (ppm * sy), bump = 1 + (o.dip || 0) * .35, { ramp, dots } = this, top = ramp.length - 1, still = clamp(1 - go * 2.8, 0, 1), dark = 0x4c3c1c0a;
     for (let j = 0; j < h; j++) { const dy = (y0 + j + .5 - cy) * iq; let n = j * w; for (let i = 0; i < w; i++, n++) { const dx = (x0 + i + .5 - cx) * ip, z = dx * si - dy * co; let x = dx * co + dy * si; const u = L / 2 - z, m = Math.floor((u + 3) * 4); if (m < 0 || m >= t.N) { px[n] = 0; continue; }
-      if (bend && u > L) x += bend * (u - L) * (u - L); const ax = x < 0 ? -x : x, hw = t.h[m]; if (ax > t.out[m] || u < L - .5 && ax < hw - .25) { px[n] = 0; continue; }
+      if (bend && u > L) x += bend * (u - L) * (u - L); const ax = x < 0 ? -x : x, hw = t.h[m]; if (ax > t.out[m] || u < L - .5 && ax < hw * .7 - .4) { px[n] = 0; continue; }
       // the pattern lies on the water and runs right across, under her and out the other side, so left and right are never copies of each other. Each layer is laid at a slant, so no line in it ever lies square to the ship
       const zz = z + D, n0 = NZ[(((x + zz * .35) * f1 * .33 + 40) & 255) + (((zz * .2 - x * .13) * f1 + T * .5) & 255) * 256] / 255, d = Math.max(0, ax - hw), dH = Math.max(0, ax - t.H[m]), r = dH / t.wd[m] + (n0 - .5) * .8, A = t.A[m] * bump, e = Math.abs(dH - t.dc[m] + (n0 - .5) * .7 * k) / (t.aw[m] * 1.7);
       let v = t.I[m] * (r <= 0 ? 1 : r >= 1 ? 0 : (1 - r) * (1 - r) * (1 + 2 * r)); if (e < 1) { const c = 1 - e * e; v += A * c * c; }
       const lap = still && u > 0 && u < L ? 1 - d / (k * (.2 + (Math.sin(T * 1.5 + z * .8 / k + n0 * 5) * .5 + .5) * .3)) : 0; if (lap > 0) v = Math.max(v, still * lap * .8);
       if (v < .03) { px[n] = u > 0 && u < L && d < .22 * k ? dark : 0; continue; }
       const n1 = NZ[(((x - zz * .3) * f1 + n0 * 9 + 90) & 255) + (((zz * .55 + x * .4) * f1 + T * .8) & 255) * 256] / 255, n2 = NZ[(((x + zz * .28) * f2 - n0 * 7) & 255) + (((zz * .5 - x * .45) * f2 - T * 1.5) & 255) * 256] / 255, lace = 1 - Math.abs(n1 * 2 - 1) * 1.6;
-      const edge = Math.min(1, (t.out[m] - ax) / (.8 * k)), q = v * edge * (.3 + lace * .68 + n2 * .66), c = Math.min(top, Math.round(q * top + dots[(j + y0 & 3) << 2 | i + x0 & 3] * .8)); px[n] = c > 0 ? ramp[c] : u > 0 && u < L && d < .22 * k ? dark : 0; } }
+      const edge = Math.min(1, (t.out[m] - ax) / (.8 * k)), q = v * edge * (.24 + lace * .6 + n2 * .56), c = Math.min(top, Math.round(q * top + dots[(j + y0 & 3) << 2 | i + x0 & 3] * .8)); px[n] = c > 0 ? ramp[c] : u > 0 && u < L && d < .22 * k ? dark : 0; } }
     b.g.putImageData(b.im, 0, 0); ctx.drawImage(b.cv, x0, y0);
   },
   // how far the water has slid past her, in metres, so the foam stays where it was left while she sails on
