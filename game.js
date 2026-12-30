@@ -51,7 +51,7 @@ const keys = { left: 0, right: 0, up: 0, down: 0 };
 function board() { { const p = ISLES.find(q => q.id === save.docked); if (p && isLand(save.x, save.y)) { const s = shoreSpot(p, save.x, save.y); save.x = s.x; save.y = s.y; save.h = dockH(s); } } const d = SHIP(save.ship); me = { x: save.x, y: save.y, h: save.h, u: 0, thr: 0, rud: 0, d, docked: save.docked, hp: 0 }; me.hp = Math.min(save.hp, maxHp()); w.me = me; swapOldUpgrades(); refit(); w.kegs = []; w.loot = []; w.bombs = []; view.cam.x = me.x; view.cam.y = me.y; D = makeDeck(d); setAshore(!!me.docked); walkMode(true); view.cam.z = deckZoom(); view.cam.rot = me.h; makePals(); }
 const turnOf = () => me.d.turn * (has('storm') ? 1.3 : 1) * K('turn');
 const shipR = s => shipPx(s.d) * .4 / me.d.zoom, dockR = () => .3 + shipPx(me.d) / me.d.zoom * .35;
-const deckZoom = () => me.d.zoom * D.g.L * PPM * DS / shipPx(me.d) * DECKK; // the world round her drawn a little bigger than her own deck, so she looks smaller in it
+const deckZoom = () => me.d.zoom * D.g.L * PPM * DS / shipPx(me.d);
 
 /* ---------- words on the screen ---------- */
 function toast(t, cls = '', life = 2.6) { const box = $('#toasts'); while (box.children.length > 2) box.firstChild.remove(); const e = document.createElement('p'); e.className = cls; e.textContent = t; box.append(e); setTimeout(() => e.remove(), life * 1000); return e; }
@@ -229,7 +229,7 @@ function step(dt) {
   lifeTick(dt); if (!helm) walkTick(dt);
   w.target = save.course === 'galleon' ? w.ships.find(s => s.prize && !s.sink) || null : save.course === 'hunt' ? save.hunt && { x: save.hunt.x, y: save.hunt.y, name: 'Treasure X', hunt: 1 } : save.course === 'job' ? save.job && (w.ships.find(s => s.mark && !s.sink) || PORT(save.job.near)) : save.course === 'story' ? storyTarget() : PORT(save.course) || null; if ((save.course === 'galleon' || save.course === 'hunt' || save.course === 'job' || save.course === 'story') && !w.target) save.course = '';
   jobs(); storyTick(); w.who = questWho(); w.now = T;
-  balls(dt); battle(dt); ships(dt); wake_(dt); bergs(dt); storms(dt); WX.tick(dt, T); rumours(dt); battleT -= dt;
+  balls(dt); battle(dt); ships(dt); wake_(dt); bergs(dt); storms(dt); rumours(dt); battleT -= dt;
   w.aim = null; w.lock = null; aimT[-1] = aimT[1] = null;
   if (helm && !me.docked && (w.ships.some(s => !s.sink && !s.looted && !(s.struck && cutDown(s)) && Math.hypot(s.x - me.x, s.y - me.y) < 3.2) || reload[-1] > 0 || reload[1] > 0)) {
     w.aim = [-1, 1].map(side => ({ side, pts: arcPts(side), hot: !!(aimT[side] = arcTarget(side)), dead: dead(side, aimT[side]), load: clamp(1 - reload[side] / reloadMax(), 0, 1) })); w.lock = aimT[1] || aimT[-1];
