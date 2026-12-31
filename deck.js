@@ -68,7 +68,7 @@ function deckProps(g, items, d) {
   const { L, t } = g, R = rng(t * 53 + 3), mine = ((typeof save !== 'undefined' && save.put?.[d.id]) || []).filter(o => !o.lv), kinds = PROPS.slice(0, t + 1).flat(), want = 6 + t * 5, out = [], W = g.waist, ho = g.hole;
   const free = (x, z, r) => { const h = deckH(g, x, z); if (h == null || [[r, 0], [-r, 0], [0, r], [0, -r]].some(([a, b]) => deckH(g, x + a, z + b) !== h)) return false; if (Math.abs(z - (g.wz ?? -1e9)) < 2 || (ho && Math.abs(x) < 2.2 && z > ho.z0 - 1.8 && z < ho.z1 + 1.8) || (W && Math.abs(x) < W.wx + 1 + r && z > W.z0 - 1 && z < W.z1 + 1) || (x > 0 && Math.abs(z) < 2) || behindWall(g, x, z)) return false;
     if (g.t && Math.abs(z - g.qz) < 2 && Math.abs(x) < 2) return false; if (g.t >= 2 && Math.abs(z - g.fz) < 2 && Math.abs(x) < 2) return false; // the stairs up to the raised decks stay clear
-    return [...items, ...out].every(o => Math.hypot(o.x - x, o.z - z) > (o.k === 'gun' ? (t < 2 ? .95 : 1.35) : o.k === 'mast' ? .9 : o.r || .5) + r + (t < 2 ? .25 : .45)) && mine.every(o => Math.hypot(o.x - x, o.z - z) > r + 1.4); };
+    return [...items, ...out].every(o => Math.hypot(o.x - x, o.z - z) > (o.k === 'gun' ? (t < 2 ? .95 : 1.35) : o.k === 'mast' ? .9 : o.r || .5) + r + (t < 2 ? .25 : .45)) && mine.every(o => Math.hypot(o.x - x, o.z - z) > r + 2.1); }; // and room left round anything of yours to walk up to it
   const spots = [];
   for (const s of [-1, 1]) { const gz = items.filter(o => o.k === 'gun' && o.side === s).map(o => o.z).sort((a, b) => a - b); for (let i = 0; i + 1 < gz.length; i++) if (gz[i + 1] - gz[i] > 2.6) spots.push([s, (gz[i] + gz[i + 1]) / 2, 1]);
     for (let z = -L / 2 + 2; z < L / 2 - 2.2; z += 1.6) spots.push([s, z, 0]); }
@@ -543,13 +543,19 @@ const wallGap = (g, low) => (low ? 2 : g.qh + .9) * DC / DS;
 const behindWall = (g, x, z, low) => { const z0 = low ? g.cabZ : g.t ? g.qz : 1e9; return z >= z0 - (low ? .5 : .4) && z < z0 + wallGap(g, low) && Math.abs(x) > (low ? .55 : 1); };
 // the carved rail across the stern stands between you and whoever is close behind it, so nobody walks in there: their feet would hang over the back of the ship
 const behindStern = (g, x, z) => { const w = g.hw(-g.L / 2); return z < -g.L / 2 + .12 + (g.bh + (g.t >= 3 ? .55 : .25) + Math.max(0, 1 - (x / w) ** 2) * (g.t ? .5 : .25)) * DC / DS; };
-function buildWalk(D) { D.grid = walkGrid(D, 0); D.low = D.bl ? walkGrid(D, 1) : null; }
+function buildWalk(D, lv) { if (lv !== 1) D.grid = walkGrid(D, 0); if (lv !== 0) D.low = D.bl ? walkGrid(D, 1) : null; } // lv: only that deck
 function walkGrid(D, low) {
   const g = low ? D.bl : D.g, c = D.ashore && !low ? D.cove : null; let x0 = -g.B / 2 * PPM - 8, x1 = g.B / 2 * PPM + 8, y0 = -g.L / 2 * PPM - 8, y1 = g.L / 2 * PPM + 8;
   if (c) { x1 = c.x1 * PPM; y0 = Math.min(y0, -(c.room ? c.room.z1 : c.inn ? c.inn.z1 : c.cliff) * PPM); y1 = Math.max(y1, -c.z0 * PPM); }
   const R = low ? null : D.raid; if (R) { x1 = (R.off + R.g.B / 2) * PPM + 8; y0 = Math.min(y0, -R.g.L / 2 * PPM - 8); y1 = Math.max(y1, R.g.L / 2 * PPM + 8); }
-  const gw = Math.ceil((x1 - x0) / CELL), gh = Math.ceil((y1 - y0) / CELL), H = new Float32Array(gw * gh).fill(NaN), blocks = (low ? D.bItems : R ? [...D.items, ...R.items] : D.items).filter(o => o.block);
-  for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) { const x = (x0 + (i + .5) * CELL) / PPM, z = -(y0 + (j + .5) * CELL) / PPM; let h = low ? belowH(g, x, z) : deckH(g, x, z, !!(c || R)); if (h != null && !low && behindStern(g, x, z)) continue; if (h == null && R && x > 0) h = Math.abs(z) < .62 && x > g.hw(0) - .5 && x < R.off - R.g.hw(0) + .7 ? 0 : behindStern(R.g, x - R.off, z) ? null : deckH(R.g, x - R.off, z); if (h == null && c && x > g.hw(z) - .1) h = c.h(x, z); if (h == null || behindWall(g, x, z, low) && Math.abs(x) < g.hw(z)) continue; if ((R || Math.abs(x) < g.B / 2 + .5) && blocks.some(o => Math.hypot(o.x - x, o.z - z) < o.r + .25)) continue; H[j * gw + i] = h; }
+  const gw = Math.ceil((x1 - x0) / CELL), gh = Math.ceil((y1 - y0) / CELL), blocks = (low ? D.bItems : R ? [...D.items, ...R.items] : D.items).filter(o => o.block);
+  // the floor itself is worked out once for each deck and kept; only the things standing on it are laid on afresh, so rearranging is quick
+  const key = !R && !c ? (low ? 'b' : 'd') + gw + 'x' + gh : null, BC = D.wgBase || (D.wgBase = {}); let H;
+  if (key && BC[key]) H = BC[key].slice(); else { H = new Float32Array(gw * gh).fill(NaN);
+    for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) { const x = (x0 + (i + .5) * CELL) / PPM, z = -(y0 + (j + .5) * CELL) / PPM; let h = low ? belowH(g, x, z) : deckH(g, x, z, !!(c || R)); if (h != null && !low && behindStern(g, x, z)) continue; if (h == null && R && x > 0) h = Math.abs(z) < .62 && x > g.hw(0) - .5 && x < R.off - R.g.hw(0) + .7 ? 0 : behindStern(R.g, x - R.off, z) ? null : deckH(R.g, x - R.off, z); if (h == null && c && x > g.hw(z) - .1) h = c.h(x, z); if (h == null || behindWall(g, x, z, low) && Math.abs(x) < g.hw(z)) continue; H[j * gw + i] = h; }
+    if (key) BC[key] = H.slice(); }
+  for (const o of blocks) { const rr = o.r + .25, i0 = Math.max(0, Math.floor(((o.x - rr) * PPM - x0) / CELL)), i1 = Math.min(gw - 1, Math.ceil(((o.x + rr) * PPM - x0) / CELL)), j0 = Math.max(0, Math.floor((-(o.z + rr) * PPM - y0) / CELL)), j1 = Math.min(gh - 1, Math.ceil((-(o.z - rr) * PPM - y0) / CELL));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = (x0 + (i + .5) * CELL) / PPM, z = -(y0 + (j + .5) * CELL) / PPM; if ((R || Math.abs(x) < g.B / 2 + .5) && Math.hypot(o.x - x, o.z - z) < rr) H[j * gw + i] = NaN; } }
   return { x0, y0, gw, gh, H };
 }
 const cellOf = (G, x, y) => [Math.floor((x - G.x0) / CELL), Math.floor((y - G.y0) / CELL)];
@@ -564,7 +570,7 @@ function findPath(D, sx, sy, tx, ty, G = D.grid) {
   const pop = () => { const top = heap[0], end = heap.pop(); if (heap.length) { heap[0] = end; let i = 0; for (;;) { const l = i * 2 + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
   let found = false, n = 0; while (heap.length && n++ < 90000) { const [, k] = pop(); if (shut[k]) continue; shut[k] = 1; if (k === tk) { found = true; break; } const i = k % G.gw, j = k / G.gw | 0, h = G.H[k];
     for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { if (!a && !b) continue; const ni = i + a, nj = j + b, nh = cellH(G, ni, nj); if (isNaN(nh) || Math.abs(nh - h) > .5) continue; if (a && b && (isNaN(cellH(G, i + a, j)) || isNaN(cellH(G, i, j + b)))) continue; const nk = nj * G.gw + ni, c = gS[k] + (a && b ? 1.414 : 1); if (c < gS[nk]) { gS[nk] = c; from[nk] = k; push([c + hu(nk), nk]); } } }
-  let end = tk; if (!found) { let bd = D.inCave === 1 ? 25 : 0; for (let k = 0; k < N; k++) if (shut[k]) { const dx = k % G.gw - t[0], dy = (k / G.gw | 0) - t[1], d = dx * dx + dy * dy; if (d < bd) { bd = d; end = k; found = true; } } if (!found) return null; } const pts = []; for (let k = end; k !== -1 && k !== sk; k = from[k]) pts.push([G.x0 + (k % G.gw + .5) * CELL, G.y0 + ((k / G.gw | 0) + .5) * CELL]); pts.reverse();
+  let end = tk; if (!found) { let bd = D.inCave === 1 ? 25 : 100; for (let k = 0; k < N; k++) if (shut[k]) { const dx = k % G.gw - t[0], dy = (k / G.gw | 0) - t[1], d = dx * dx + dy * dy; if (d < bd) { bd = d; end = k; found = true; } } if (!found) return null; } const pts = []; for (let k = end; k !== -1 && k !== sk; k = from[k]) pts.push([G.x0 + (k % G.gw + .5) * CELL, G.y0 + ((k / G.gw | 0) + .5) * CELL]); pts.reverse();
   const [ti, tj] = cellOf(G, tx, ty); if (t[0] === ti && t[1] === tj && pts.length) pts[pts.length - 1] = [tx, ty];
   if (!pts.length) return []; const out = []; let ax = sx, ay = sy, i = 0; while (i < pts.length) { let j = pts.length - 1; while (j > i && !lineOk(G, ax, ay, pts[j][0], pts[j][1])) j--; out.push(pts[j]); [ax, ay] = pts[j]; i = j + 1; } return out;
 }
@@ -577,7 +583,10 @@ function stepWalker(D, c, dt, speed) {
   if (m > .1) { const s = speed * Math.max(c.v, .35) * dt, ux = vx / m, uy = vy / m; c.dir = Math.abs(ux) > Math.abs(uy) * 1.15 ? (ux > 0 ? 3 : 2) : uy > 0 ? 0 : 1;
     if (c.path) { const [tx, ty] = c.path[0], d = Math.hypot(tx - c.x, ty - c.y); if (s >= d) { c.x = tx; c.y = ty; } else { c.x += ux * s; c.y += uy * s; } }
     else { const h0 = cellH(G, ...cellOf(G, c.x, c.y)), ok = (x, y) => { const h = cellH(G, ...cellOf(G, x, y)); return !isNaN(h) && (isNaN(h0) || Math.abs(h - h0) <= .5); };
-      for (const a of [0, .5, -.5, 1, -1, 1.4, -1.4]) { const vx2 = ux * Math.cos(a) - uy * Math.sin(a), vy2 = ux * Math.sin(a) + uy * Math.cos(a), k = a ? .8 : 1; if (ok(c.x + vx2 * s * k, c.y + vy2 * s * k)) { c.x += vx2 * s * k; c.y += vy2 * s * k; break; } } } } // slide round whatever is in the way
+      const L = Math.max(s * 1.5, CELL * .9), sd = c.slide || 1; let went = 0;
+      for (const m of [0, .3, .6, .9, 1.2, 1.45, 1.62]) for (const e of m ? [sd, -sd] : [1]) { if (went) break; const a = m * e, vx2 = ux * Math.cos(a) - uy * Math.sin(a), vy2 = ux * Math.sin(a) + uy * Math.cos(a), k = m ? Math.max(.55, Math.cos(a) * .4 + .6) : 1;
+        if (ok(c.x + vx2 * L, c.y + vy2 * L) && ok(c.x + vx2 * s * k, c.y + vy2 * s * k)) { c.x += vx2 * s * k; c.y += vy2 * s * k; went = 1; c.slide = m > .25 ? e : c.slide; c.straight = m ? 0 : (c.straight || 0) + dt; if (c.straight > .4) c.slide = 0; } }
+      if (!went) for (const m of [.3, .6, .9, 1.2, 1.45]) for (const e of [sd, -sd]) { if (went) break; const a = m * e, vx2 = ux * Math.cos(a) - uy * Math.sin(a), vy2 = ux * Math.sin(a) + uy * Math.cos(a); if (ok(c.x + vx2 * s * .6, c.y + vy2 * s * .6)) { c.x += vx2 * s * .6; c.y += vy2 * s * .6; went = 1; c.slide = e; } } } } // slide round whatever is in the way: look a little ahead, keep to one side, and only stop when there is truly no way on
   const h = cellH(G, ...cellOf(G, c.x, c.y)); if (!isNaN(h)) c.h = c.h == null ? h : lerp(c.h, h, Math.min(1, dt * 14));
 }
 

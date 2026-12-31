@@ -93,16 +93,69 @@ function fits(id, lv, x, z, self) {
 function settleBuilt() {
   for (const o of [...placed()]) { if (BUILD(o.id)?.rail && o.rail && !o.lv) { o.x = railAt(D.g, o.f || (o.x < 0 ? -1 : 1), o.z); continue; } if (!BUILD(o.id) || BUILD(o.id).rail || fits(o.id, o.lv, o.x, o.z, o)) continue; let done = 0;
     for (let d = .25; d < 14 && !done; d += .25) for (let i = 0, n = Math.max(8, Math.round(d * 10)); i < n && !done; i++) { const a = i / n * 6.2832, x = Math.round((o.x * .9 + Math.cos(a) * d) * 4) / 4, z = Math.round((o.z + Math.sin(a) * d) * 4) / 4; if (fits(o.id, o.lv, x, z, o)) { o.x = x; o.z = z; done = 1; } }
-    if (!done) { placed().splice(placed().indexOf(o), 1); give(o.id, 1); } } // no room anywhere: back into your bag
+    if (!done && !(o.inv || []).some(Boolean) && give(o.id, 1) === 0) placed().splice(placed().indexOf(o), 1); } // no room anywhere: back into your bag, unless it holds things, which then stay where they were
+}
+// every thing you built has to be somewhere you can walk up to and use it: a free square of floor, joined to the stairs or the wheel, from where it is the nearest thing to use
+function reachMap(lv) {
+  const G = lv ? D.low : D.grid; if (!G) return null; const g = lv ? D.bl : D.g, s = lv ? [0, -(g.hole.z0 - .5) * PPM] : [0, -((D.wheel?.z ?? -g.L / 2 + 3) - 1.1) * PPM], st = nearOpen(G, ...cellOf(G, ...s), 6); if (!st) return null;
+  const R = new Uint8Array(G.gw * G.gh), q = [st[1] * G.gw + st[0]]; R[q[0]] = 1;
+  while (q.length) { const k = q.pop(), i = k % G.gw, j = k / G.gw | 0, h = G.H[k]; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { if (!a && !b) continue; const ni = i + a, nj = j + b, nh = cellH(G, ni, nj); if (isNaN(nh) || Math.abs(nh - h) > .5 || a && b && (isNaN(cellH(G, i + a, j)) || isNaN(cellH(G, i, j + b)))) continue; const nk = nj * G.gw + ni; if (!R[nk]) { R[nk] = 1; q.push(nk); } } }
+  return { G, R };
+}
+// the spot from which this thing would be the one picked to use, or null; it follows the same rule as walking up to things on deck and below
+function useFrom(M, q, x, z, lv) {
+  const { G, R } = M, list = lv ? D.bItems : D.items, gold = lv ? D.bItems.find(o => o.k === 'gold') : null, lim = lv ? 1.9 : 2.2, n = Math.ceil(lim * PPM / CELL); let best = null, bd = 1e9;
+  const [ci, cj] = cellOf(G, x * PPM, -z * PPM), sx = x - Math.sign(x || 1) * (BUILD(q.b.id).r + .7); let any = null, ad = 1e9;
+  for (let b = -n; b <= n; b++) for (let a = -n; a <= n; a++) { const i = ci + a, j = cj + b; if (i < 0 || j < 0 || i >= G.gw || j >= G.gh || !R[j * G.gw + i]) continue; const px = (G.x0 + (i + .5) * CELL) / PPM, pz = -(G.y0 + (j + .5) * CELL) / PPM, me_ = Math.hypot(px - x, pz - z);
+    if (Math.hypot(px - x, pz - z) < BUILD(q.b.id).r + .3) continue; const mine = lv ? me_ : me_ - .6; if (mine >= (lv ? 1.9 : 1.6)) continue;
+    { const d = Math.hypot(px - sx, pz - z); if (d < ad) { ad = d; any = [Math.round(px * 100) / 100, Math.round(pz * 100) / 100]; } } // tapping it walks you here and opens it, even if something else is nearer
+    if (lv && gold && Math.hypot(gold.x - px, gold.z - pz) < 1.7 && Math.hypot(gold.x - px, gold.z - pz) <= mine) continue;
+    if (list.some(o => o !== q && (o.k === 'built' ? (lv ? Math.hypot(o.x - px, o.z - pz) : Math.hypot(o.x - px, o.z - pz) - .6) <= mine : o.k === 'gun' && !lv ? Math.hypot(o.x - px, o.z - pz) <= mine : o.k === 'galley' && lv ? Math.hypot(o.x - px, o.z - pz) - .5 <= mine : false))) continue;
+    const d = Math.hypot(px - sx, pz - z); if (d < bd) { bd = d; best = [Math.round(px * 100) / 100, Math.round(pz * 100) / 100]; } }
+  return best || any;
+}
+// a quick first look before the full check: is there floor you can get to right beside this spot?
+function nearReach(M, x, z, r) { if (!M) return true; const { G, R } = M; if (!M.dt) { const W = G.gw, H = G.gh, d = M.dt = new Float32Array(W * H); for (let k = 0; k < d.length; k++) d[k] = R[k] ? 0 : 1e9; // how far each square is from floor you can get to, worked out once
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const k = j * W + i; let v = d[k]; if (i) v = Math.min(v, d[k - 1] + 1); if (j) { v = Math.min(v, d[k - W] + 1); if (i) v = Math.min(v, d[k - W - 1] + 1.414); if (i < W - 1) v = Math.min(v, d[k - W + 1] + 1.414); } d[k] = v; }
+    for (let j = H - 1; j >= 0; j--) for (let i = W - 1; i >= 0; i--) { const k = j * W + i; let v = d[k]; if (i < W - 1) v = Math.min(v, d[k + 1] + 1); if (j < H - 1) { v = Math.min(v, d[k + W] + 1); if (i < W - 1) v = Math.min(v, d[k + W + 1] + 1.414); if (i) v = Math.min(v, d[k + W - 1] + 1.414); } d[k] = v; } }
+  const [i, j] = cellOf(G, x * PPM, -z * PPM); if (i < 0 || j < 0 || i >= G.gw || j >= G.gh) return false; return M.dt[j * G.gw + i] * CELL / PPM < 1.9 - r * .2; }
+function reachBuilt() { if (D.raid || D.boarding) return; const stuck = new Set();
+  for (let pass = 0; pass < 240; pass++) { let fixed = 0;
+    for (const lv of [0, 1]) { const M = reachMap(lv); if (!M) continue; const L = lv ? D.bItems : D.items;
+      for (const q of L.filter(o => o.k === 'built')) { const o = q.b, u = useFrom(M, q, o.x, o.z, lv); if (u) { o.use = u; continue; } if (stuck.has(o)) continue;
+        if (BUILD(o.id).rail) { const B = { id: o.id, lv: 0 }, sd = o.x < 0 ? -1 : 1; let to = null; for (let d = .25; d < D.g.L && !to; d += .25) for (const k of [1, -1]) for (const e of [sd, -sd]) { if (to) break; const z = Math.round((o.z + d * k) * 4) / 4, x = railAt(D.g, e, z); if (why(B, x, z, o)) continue; const ox = q.x, oz = q.z; q.x = x; q.z = z; if (useFrom(M, q, x, z, 0)) to = [x, z, e]; q.x = ox; q.z = oz; }
+          if (to) { o.x = q.x = to[0]; o.z = q.z = to[1]; o.f = q.side = to[2]; q.px = o.x * PPM; q.y = -o.z * PPM; q.h = D.g.lv(o.z); fixed = 1; break; } stuck.add(o); continue; } // a fishing line moves along the rail to a stretch you can get to
+        // it can't be reached: lift it and set it down again by the same rule as placing it by hand, so it can be reached and blocks nothing else
+        L.splice(L.indexOf(q), 1); buildWalk(D, lv); let to = null; const lvs = [o.lv ? 1 : 0];
+        for (const v of lvs) { if (to) break; const g = v ? D.bl : D.g; if (!g || !(v ? D.low : D.grid)) continue; const B = { id: o.id, lv: v }; B.keys = reachKeys(B); B.before = flood(B); const MV = reachMap(v), cx = v === (o.lv || 0) ? o.x : 0, cz = v === (o.lv || 0) ? o.z : 0;
+          for (let d = 0; d < g.L && !to; d += .25) for (let k = 0, n = d ? Math.max(8, Math.round(d * 10)) : 1; k < n && !to; k++) { const a = k / n * 6.2832, x = Math.round((cx + Math.cos(a) * d) * 4) / 4, z = Math.round((cz + Math.sin(a) * d) * 4) / 4; if (nearReach(MV, x, z, BUILD(o.id).r) && !why(B, x, z)) to = [x, z, v]; } }
+        if (to) { o.x = to[0]; o.z = to[1]; o.f = o.x < 0 ? -1 : 1; } else stuck.add(o);
+        const nq = { ...q, x: o.x, z: o.z, px: o.x * PPM, y: -o.z * PPM, h: o.lv ? D.bl?.fl : D.g.lv(o.z), side: o.f }; (o.lv ? D.bItems : D.items).push(nq); buildWalk(D, lv); fixed = 1; break; }
+      if (fixed) break; }
+    if (!fixed) break; }
+  // still some that can't be reached, because the others wall them in: lift everything on that deck and set it all down again, nearest to the stairs first, each by the hand-placing rule
+  for (const lv of [0, 1]) { const L = lv ? D.bItems : D.items; if (![...stuck].some(o => !!o.lv === !!lv)) continue; const mine = L.filter(o => o.k === 'built' && !BUILD(o.b.id).rail); if (!mine.length) continue; const g = lv ? D.bl : D.g, sz = lv ? g.hole.z0 : g.hole?.z1 ?? 0;
+    for (const q of mine) L.splice(L.indexOf(q), 1); buildWalk(D, lv); mine.sort((a, b) => Math.hypot(a.x, a.z - sz) - Math.hypot(b.x, b.z - sz));
+    for (const q of mine) { const o = q.b, B = { id: o.id, lv }; B.keys = reachKeys(B); B.before = flood(B); const MV = reachMap(lv); let to = null;
+      for (let d = 0; d < g.L && !to; d += .25) for (let k = 0, n = d ? Math.max(8, Math.round(d * 10)) : 1; k < n && !to; k++) { const a = k / n * 6.2832, x = Math.round((o.x + Math.cos(a) * d) * 4) / 4, z = Math.round((o.z + Math.sin(a) * d) * 4) / 4; if (nearReach(MV, x, z, BUILD(o.id).r) && !why(B, x, z)) to = [x, z]; }
+      if (to) { o.x = to[0]; o.z = to[1]; o.f = o.x < 0 ? -1 : 1; stuck.delete(o); }
+      L.push({ ...q, x: o.x, z: o.z, px: o.x * PPM, y: -o.z * PPM, side: o.f }); buildWalk(D, lv); } }
+  // the last few: up or down to the other deck if they may stand there, then into your bag if they are empty; anything that holds goods or gold stays where it is
+  for (const o of [...stuck]) { const at = BUILD(o.id).at, L0 = o.lv ? D.bItems : D.items, q = L0.find(e => e.b === o); if (!q || at === 'deck' || at === 'low' || BUILD(o.id).rail) { if (q && !(o.inv || []).some(Boolean) && o.id !== 'coffer' && give(o.id, 1) === 0) { placed().splice(placed().indexOf(o), 1); L0.splice(L0.indexOf(q), 1); buildWalk(D); } continue; }
+    const v = o.lv ? 0 : 1, g = v ? D.bl : D.g; if (!g || !(v ? D.low : D.grid)) continue; L0.splice(L0.indexOf(q), 1); buildWalk(D); const B = { id: o.id, lv: v }; B.keys = reachKeys(B); B.before = flood(B); const MV = reachMap(v); let to = null;
+    for (let d = 0; d < g.L && !to; d += .25) for (let k = 0, n = d ? Math.max(8, Math.round(d * 10)) : 1; k < n && !to; k++) { const a = k / n * 6.2832, x = Math.round(Math.cos(a) * d * 4) / 4, z = Math.round(Math.sin(a) * d * 4) / 4; if (nearReach(MV, x, z, BUILD(o.id).r) && !why(B, x, z)) to = [x, z]; }
+    if (to) { o.x = to[0]; o.z = to[1]; o.f = o.x < 0 ? -1 : 1; if (v) o.lv = 1; else delete o.lv; stuck.delete(o); (v ? D.bItems : D.items).push({ ...q, x: o.x, z: o.z, px: o.x * PPM, y: -o.z * PPM, h: v ? D.bl.fl : D.g.lv(o.z), side: o.f }); }
+    else if (!(o.inv || []).some(Boolean) && o.id !== 'coffer' && give(o.id, 1) === 0) { placed().splice(placed().indexOf(o), 1); stuck.delete(o); } else L0.push(q); buildWalk(D); }
+
 }
 function syncBuilt() {
-  if (!D) return; const g = D.g, b = D.bl; bag();
+  if (!D || D.d && me?.d && D.d.id !== me.d.id) return; const g = D.g, b = D.bl; bag(); // the old ship's deck is still up while a new ship is being made ready: nothing of the new ship's is laid out on it
   const old = save.built?.[me.d.id]; if (old && b) { delete save.built[me.d.id]; for (const i in old) { const s = b.oldSlots[i], id = old[i]; if (!BUILD(id)) continue; if (s) placed().push({ id, x: Math.round(s.x * 4) / 4, z: Math.round(s.z * 4) / 4, f: s.x < 0 ? -1 : 1, lv: 1 }); else give(id, 1); } }
   if (save.mat) { let left = 0; for (const k in save.mat) left += save.mat[k] = give(k, save.mat[k] || 0); if (!left) delete save.mat; }
   D.items = D.items.filter(o => o.k !== 'built'); if (b) D.bItems = D.bItems.filter(o => o.k !== 'built');
   settleBuilt(); for (const o of [...placed()]) if (BUILD(o.id).rail && !o.rail) toRail(o);
   for (const o of placed()) { const q = { k: 'built', b: o, x: o.x, z: o.z, px: o.x * PPM, y: -o.z * PPM, h: o.lv ? b?.fl : g.lv(o.z), r: BUILD(o.id).r, block: BUILD(o.id).rail ? 0 : 1, side: o.f }; if (!o.lv) D.items.push(q); else if (b) D.bItems.push(q); }
-  buildWalk(D); if (D.grid) for (const c of [D, ...D.crew]) { if (c.role === 'nest' || c.role === 'mate') continue; const G = c.lv ? D.low : D.grid; if (!G) continue; const [i, j] = cellOf(G, c.x, c.y); if (isNaN(cellH(G, i, j))) { const q = nearOpen(G, i, j, 12); if (q) { c.x = G.x0 + (q[0] + .5) * CELL; c.y = G.y0 + (q[1] + .5) * CELL; } } }
+  buildWalk(D); reachBuilt(); if (D.grid) for (const c of [D, ...D.crew]) { if (c.role === 'nest' || c.role === 'mate') continue; const G = c.lv ? D.low : D.grid; if (!G) continue; const [i, j] = cellOf(G, c.x, c.y); if (isNaN(cellH(G, i, j))) { const q = nearOpen(G, i, j, 12); if (q) { c.x = G.x0 + (q[0] + .5) * CELL; c.y = G.y0 + (q[1] + .5) * CELL; } } }
 }
 /* Everything you placed comes along when you change ships. Each thing looks for a free spot near where it stood before. What a smaller ship has no room for waits aboard the old one and is fetched next time */
 const wrongLevel = o => { const a = BUILD(o.id)?.at; return a === 'deck' ? o.lv > 0 : a === 'low' ? !o.lv : false; }, inBeds = o => o.lv > 0 && D.bl && berthAt(D.bl, o.x, o.z, BUILD(o.id).r - .1);
