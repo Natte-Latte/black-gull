@@ -32,13 +32,13 @@ const SEA = (() => {
   const SWELL = [[38, 0, .9, 1.9], [23, .35, 1, 1.2], [14, -.4, 1, .65], [8.6, .7, 1, .3], [5.3, -.9, 1, .14], [3.2, .2, 1, .06]];
   // the sea is worked out at a size the phone can manage: on a big sideways screen at half size or less, scaled up, and coarser still for a while if a frame runs slow. Only if even that is too slow does the chart's own sea take over, until the screen next changes
   S_.lv = 1; S_.n = 0;
-  S_.reset = () => { S_.on = true; S_.ms = null; S_.lv = 1; S_.n = 0; };
+  S_.mem = {}; S_.reset = key => { S_.ms = null; S_.n = 0; const m = key && S_.mem[key]; if (m) { S_.lv = m.lv; S_.on = true; } else { const o = S_.key && S_.mem[S_.key], [a, b] = (key || '0x0').split('x').map(Number), [c, d] = (S_.key || '0x0').split('x').map(Number); S_.lv = o && c * d ? Math.max(1, Math.min(4, Math.round(o.lv * Math.sqrt(a * b / (c * d))))) : 1; S_.on = true; } if (key) S_.key = key; }; // a guess from the other view's level when this view is new
   S_.paint = (v, w, moored) => { const t0 = performance.now(), base = Math.max(1, Math.ceil(Math.sqrt(v.W * v.H / 72000) - .1)), s = Math.min(4, Math.max(base, S_.lv));
     if (s === 1) S_.draw(v, w, moored, 1);
     else { const ow = Math.ceil(v.W / s), oh = Math.ceil(v.H / s); let o = S_.buf; if (!o || o.W !== ow || o.H !== oh) { const cv = document.createElement('canvas'); cv.width = ow; cv.height = oh; const g = cv.getContext('2d'), img = g.createImageData(ow, oh); o = S_.buf = { W: ow, H: oh, cv, g, img, px: new Uint32Array(img.data.buffer), cam: {} }; }
       const c = v.cam, g = v.g, sm = g.imageSmoothingEnabled; o.cam.x = c.x; o.cam.y = c.y; o.cam.z = c.z / s; o.cam.rot = c.rot; S_.draw(o, w, moored, s); g.imageSmoothingEnabled = false; g.drawImage(o.cv, Math.round((v.W - ow * s) / 2), Math.round((v.H - oh * s) / 2), ow * s, oh * s); g.imageSmoothingEnabled = sm; }
     const ms = performance.now() - t0; if (++S_.n < 20) return; S_.ms = S_.ms == null ? ms : lerp(S_.ms, ms, .06); if (w.T < 6 || S_.n < 60) return; // the first frames after a change are left out: the browser is still warming up
-    if (S_.ms > 13) { if (s < 4) { S_.lv = s + 1; S_.n = 0; S_.ms = null; } else if (S_.ms > 16) S_.on = false; } else if (s > base && S_.ms * s * s / ((s - 1) * (s - 1)) < 9) { S_.lv = s - 1; S_.n = 0; S_.ms = null; } };
+    if (S_.ms > 13) { if (s < 4) { S_.lv = s + 1; S_.n = 0; S_.ms = null; } else if (S_.ms > 16) S_.on = false; } else if (s > base && S_.ms * s * s / ((s - 1) * (s - 1)) < 9) { S_.lv = s - 1; S_.n = 0; S_.ms = null; } if (S_.key) S_.mem[S_.key] = { lv: S_.lv, on: S_.on }; };
   S_.draw = (v, w, moored, rs = 1) => {
     NT = NZ; const field_ = field, S0 = S, clamp_ = clamp, PS = PPM * DECKK / rs; const { W, H, px, cam: c } = v, T = w.T, z = c.z, mpu = z / PS, co = Math.cos(c.rot), si = Math.sin(c.rot);
     const A = S_.strength = lerp(S_.strength, moored ? .3 : S_.rough(w.me.x, w.me.y, T), .02), big = clamp((A - .9) / 1.5, 0, 1), wind = WX.wind;
@@ -115,7 +115,7 @@ const SEA = (() => {
   };
   // if this drawing ever fails, the chart's own sea takes over, never a black screen
   const paint0 = S_.paint; S_.paint = (v, w, moored) => { try { paint0(v, w, moored); } catch (e) { S_.on = false; S_.dead = true; console.error(e); v.sea(w.T, moored); } };
-  const reset0 = S_.reset; S_.reset = () => { if (!S_.dead) reset0(); };
+  const reset0 = S_.reset; S_.reset = key => { if (!S_.dead) reset0(key); };
   return S_;
 })();
 const smooth01 = x => (x = clamp(x, 0, 1), x * x * (3 - 2 * x));
