@@ -16,6 +16,9 @@ const SEA = (() => {
   const SAND = ramp(['#b89a64', '#cdb07a', '#dcc48e', '#e8d6a4'], 6), WET = ramp(['#8a7450', '#9e865c', '#b0966a'], 4), GRASS = ramp(['#2a5a30', '#33693a', '#3e7c40', '#4e8c48', '#5e9a52'], 8), ROCK = ramp(['#5a5048', '#6e645a', '#867a6e'], 4);
   // the land's own things, as on the shores you go ashore on: an ink line at the water, rock faces between the terraces, round trees and palms with their shadows, boulders on the sand
   const INK = pack(hexc('#1a2622')), CLIFF = ramp(['#3e3832', '#544a42', '#6c6056', '#867868', '#a09080'], 6), TREE = [['#234828', '#447838', '#74a04c'], ['#2c4e26', '#507a34', '#84a44c'], ['#1f432b', '#3a6e40', '#649454']].map(p => p.map(c => pack(hexc(c)))), PALM = [pack(hexc('#2f5a2c')), pack(hexc('#5e8a3c')), pack(hexc('#86a852'))], STONE = ramp(['#4e4a46', '#6e6862', '#8e8880'], 3);
+  // the water mirrors the sky on the wave backs that face away from you, and glows green-blue where the sun shines through a crest. Both are mixed into copies of the table, made again when the hour changes the sky
+  let TX = null, skyKey = ''; const TEAL = [40, 140, 128];
+  const mkTX = sk => { const out = []; for (let f = 0; f < 3; f++) for (let t = 0; t < 2; t++) { const rows = []; for (let r = 0; r < 13; r++) { const row = new Uint32Array(24); for (let l = 0; l < 24; l++) { let c = unp(TAB[r][l]); c = mix(c, sk, f * .07); if (t) c = mix(c, TEAL, .1 + l / 23 * .06); row[l] = pack(c); } rows.push(row); } out.push(rows); } return out; };
   const B4 = Float32Array.from([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], v => (v + .5) / 16 - .5);
   let NT = null; const nzs = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = (j & 255) << 8, b = ((j + 1) & 255) << 8, p = i & 255, q = (i + 1) & 255; return ((NT[a + p] * (1 - u) + NT[a + q] * u) * (1 - v) + (NT[b + p] * (1 - u) + NT[b + q] * u) * v) * .0039216; };
   const S_ = { strength: 1, on: true, rows: [STORM, DEEP, MID, SHAL] };
@@ -48,6 +51,9 @@ const SEA = (() => {
     // the chart's land and shallows, looked up every fourth pixel and blended between
     const GW = (W >> 2) + 2, GH = (H >> 2) + 2, FE = S_.fe && S_.fe.length >= GW * GH ? S_.fe : (S_.fe = new Float32Array(GW * GH)), SE = S_.se && S_.se.length >= GW * GH ? S_.se : (S_.se = new Float32Array(GW * GH));
     if (landNear) for (let b = 0; b < GH; b++) for (let a = 0; a < GW; a++) { const sx = a * 4 - W / 2, sy = b * 4 - H / 2, wx = c.x + (sx * co - sy * si) / z, wy = c.y + (sx * si + sy * co) / z; FE[b * GW + a] = field_(wx, wy); SE[b * GW + a] = field_(wx, wy, S0); }
+    // the slope of the land at each grid point, so it can be blended smoothly between them
+    const GXa = S_.gxa && S_.gxa.length >= GW * GH ? S_.gxa : (S_.gxa = new Float32Array(GW * GH)), GYa = S_.gya && S_.gya.length >= GW * GH ? S_.gya : (S_.gya = new Float32Array(GW * GH)); if (landNear) for (let b = 0; b < GH; b++) for (let a = 0; a < GW; a++) { const k = b * GW + a; GXa[k] = (FE[k + (a < GW - 1 ? 1 : 0)] - FE[k - (a > 0 ? 1 : 0)]) * .5; GYa[k] = (FE[k + (b < GH - 1 ? GW : 0)] - FE[k - (b > 0 ? GW : 0)]) * .5; }
+    { const hz = typeof GFX !== 'undefined' && GFX.now ? GFX.now.haze : [.52, .70, .90], sk = hz.map(v => Math.round(Math.min(1, v * 1.1) * 255)), key = sk.map(v => v >> 3).join(); if (key !== skyKey || !TX) { skyKey = key; TX = mkTX(sk); } }
     const lx = -.46, ly = -.50, fw = clamp_((A - 1.05) / 1.3, 0, 1), Wv = Math.sin(wind), Wh = -Math.cos(wind);
     // a storm's big seas: long crests that come down the wind, each with a steep dark face, a lit top, and, where it breaks, white water spilling down the face and lace left behind on the sea. A crest stands up off the water, so its top is seen a little up the screen from where it stands
     const bb = clamp_((A - 1.25) / 1.35, 0, 1), bk = bb > .02, LB = 10 + bb * 5, cbT = Math.sqrt(9.8 * LB / 6.2832) * .8 * T, dAd = (-si * Wv + co * Wh) / PS, HP = 9 / (rs * LB);
@@ -63,15 +69,18 @@ const SEA = (() => {
         const wxm = (wx0 + i * ax) * mpu, wym = (wy0 + i * ay) * mpu, wp = (nzs(wxm * .16, wym * .16) - .5) * 300; let cr = 0; // where this pixel is, in metres on the sea; the swells bend a little, so no crest runs dead straight
         for (let q = 0; q < n; q++) { const m = (PR[q] + DX[q] * i + wp * WK[q] | 0) & 1023, pk = PK[m], d = DK[m]; h += pk * AK[q]; gx += d * GX[q]; gy += d * GY[q]; if (q < 2 && pk > cr) cr = pk; }
         const dth = B4[by | (i & 3)];
-        let e = 0, shal = 0;
+        let e = 0, shal = 0, lgx = 0, lgy = 0;
         if (landNear) { const ga = i >> 2, gb = j >> 2, fu = (i & 3) * .25, fv = (j & 3) * .25, k0 = gb * GW + ga, f = (FE[k0] * (1 - fu) + FE[k0 + 1] * fu) * (1 - fv) + (FE[k0 + GW] * (1 - fu) + FE[k0 + GW + 1] * fu) * fv;
-          if (f > 50) e = f + (nzs(wxm * .35, wym * .35) - .5) * 34 + (nzs(wxm * 1.6 + 40, wym * 1.6) - .5) * 10; shal = clamp_(((SE[k0] * (1 - fu) + SE[k0 + 1] * fu) * (1 - fv) + (SE[k0 + GW] * (1 - fu) + SE[k0 + GW + 1] * fu) * fv) / 90, 0, 1); }
+          if (f > 50) { e = f + (nzs(wxm * .35, wym * .35) - .5) * 34 + (nzs(wxm * 1.6 + 40, wym * 1.6) - .5) * 10; if (f > 110) { lgx = (GXa[k0] * (1 - fu) + GXa[k0 + 1] * fu) * (1 - fv) + (GXa[k0 + GW] * (1 - fu) + GXa[k0 + GW + 1] * fu) * fv; lgy = (GYa[k0] * (1 - fu) + GYa[k0 + 1] * fu) * (1 - fv) + (GYa[k0 + GW] * (1 - fu) + GYa[k0 + GW + 1] * fu) * fv; } } shal = clamp_(((SE[k0] * (1 - fu) + SE[k0 + 1] * fu) * (1 - fv) + (SE[k0 + GW] * (1 - fu) + SE[k0 + GW + 1] * fu) * fv) / 90, 0, 1); }
         if (e > 128) { // the shore and the land behind it
           const t = (e - 128) / 127, gn = nzs(wxm * 1.4, wym * 1.4), sh = clamp_(.5 + (gn - .5) * 1.3 + (nzs(wxm * .3, wym * .3) - .5) * .6 + dth * .25, 0, .999); let col, cliff = false, dark = 0;
-          if (t < .007) col = INK; else if (t < .03) col = WET[Math.floor(sh * WET.length)];
+          // the lie of the land: slopes facing the sun lighter, the far sides darker; and streams cut down toward the sea, with darker valley floors and pale ridges between
+          const lg = Math.hypot(lgx, lgy); let chv = 1; if (lg > .4 && t > .12) { const ux = lgx / lg, uy = lgy / lg, wdx = ux * co - uy * si, wdy = ux * si + uy * co, al = wxm * wdx + wym * wdy, ac = wym * wdx - wxm * wdy; chv = Math.abs(nzs(ac * .45 + nzs(al * .06 + 3, ac * .06) * 3, al * .07) - .5); }
+          const shl = clamp_(sh + clamp_((lgx * lx + lgy * ly) * .03, -.28, .28) + (chv < .035 ? -.26 : chv < .07 ? -.12 : chv > .42 ? .1 : 0), 0, .999);
+          if (t < .007) col = INK; else if (t < .03) col = nzs(wxm * 4 + T * .6, wym * 4 - T * .4) > .78 && nzs(wxm * 1.3, wym * 1.3) > .5 ? SAND[3] : WET[Math.floor(sh * WET.length)];
           else if (t < .15) { col = SAND[Math.floor(clamp_(sh + (t - .03) * 2.5, 0, .999) * SAND.length)]; dark = WET[1]; if (Math.abs(nzs(wxm * 2.6 + wym * .8, wym * .6) - .5) < .03) col = SAND[1]; }
           else { const q = (t - .15) * 4.2 + (nzs(wxm * .2, wym * .2) - .5) * .5, fr = q - Math.floor(q); if (t > .24 && fr < .13) { const f = fr / .13; cliff = true; col = f < .1 ? INK : CLIFF[clamp_(Math.floor(f * 5.4 + (gn - .5) * 2.2), 0, 5)]; }
-            else { col = t > .6 && nzs(wxm * .3 + 9, wym * .3) > .6 ? ROCK[Math.floor(sh * ROCK.length)] : GRASS[Math.floor(clamp_(sh - (nzs(wxm * .9 + 5, wym * .9) > .6 ? .3 : 0), 0, .999) * GRASS.length)]; dark = GRASS[0]; } }
+            else { col = t > .6 && nzs(wxm * .3 + 9, wym * .3) > .6 ? ROCK[Math.floor(shl * ROCK.length)] : GRASS[Math.floor(clamp_(shl - (nzs(wxm * .9 + 5, wym * .9) > .6 ? .3 : 0), 0, .999) * GRASS.length)]; dark = GRASS[0]; } }
           if (!cliff && t > .04) { const CS = 3.4, gx_ = Math.floor(wxm / CS), gy_ = Math.floor(wym / CS), hh = Math.imul(gx_, 73856093) ^ Math.imul(gy_, 19349663), h1 = (Math.imul(hh, 2654435761) >>> 0) / 4294967296, h2 = (Math.imul(hh ^ 0x5bd1e995, 1597334677) >>> 0) / 4294967296, h3 = (Math.imul(hh ^ 0x27d4eb2f, 668265263) >>> 0) / 4294967296;
             const sand = t < .15, dens = sand ? (t > .08 ? .1 : 0) + .06 : (.3 + .5 * clamp_((t - .2) * 3, 0, 1)) * (nzs(wxm * .12, wym * .12) > .42 ? 1 : .25);
             if (h1 < dens) { const r = sand && h3 < .5 ? .35 + h2 * .25 : .6 + h2 * .4, cx = (gx_ + .3 + .4 * h2) * CS, cy = (gy_ + .3 + .4 * h3) * CS, dx = wxm - cx, dy = wym - cy, sx = dx * co + dy * si, sy = -dx * si + dy * co, d2 = sx * sx + sy * sy, rr = r * r;
@@ -92,7 +101,7 @@ const SEA = (() => {
           if (brk > .1 && (x < .045 || x > .955)) { const dd = x < .5 ? x : x - 1, lm = brk * (1 - Math.abs(dd) / .045) - .3 - (nzs(b * 3 + 11 + dd * 60, T * .6 + (ci & 63) * 7) - .5) * 1.8; if (lm > 0) fo = Math.max(fo, lm > .4 ? 3 : lm > .18 ? 2 : 1); }
           else if (x > .5 && fo < 0) { const ah = brk * (x - .5) * 2; if (ah > .05 && rp > .38) { const ln = Math.abs(nzs(wxm * 1.7 + 3, wym * 1.7) - .5); if (ln < ah * .045) fo = ln < ah * .018 && ah > .4 ? 1 : 0; } } }
         const idx = clamp_(Math.floor(lit * 23 + .5 + dth * .3 + shal * 3 + (rp > .8 && lit > .5 ? 2 : 0)), 0, 23), rw = clamp_(Math.round((1.4 + shal * 2.4 - big * 1.3) * 4 - 2 + (rp - .5) * .9), 0, 12);
-        let col = gl >= 0 ? GLOW[gl] : TAB[rw][idx];
+        const fl = clamp_((gy * 7 - .15 + (rp - .5) * .6) | 0, 0, 2), tl = cr > .84 + (rp - .5) * .1 && cr < .97 && gx * lx + gy * ly < -.02 && bb < .5 ? 1 : 0; let col = gl >= 0 ? GLOW[gl] : TX[fl * 2 + tl][rw][idx];
         // white water when the sea gets up: broken crests, and in a gale spray streaking down the wind. Kept soft, never pure white
         if (fo >= 0) col = FOAM[fo]; else if (fw > 0 && cr > .88 && big < .8) { const cap = fw * (1 - big) * smooth01((cr - .88) / .1) * (nzs(wxm * 1.3 + T * .6, wym * 1.3) * 1.6 - .5) + (rp - .5) * .25; if (cap > .34) col = FOAM[cap > .7 ? 2 : cap > .5 ? 1 : 0]; }
         // the streaks lie on the sea itself, bend with it, come in patches and break up along their length, so none reads as a ruled line
