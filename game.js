@@ -114,7 +114,7 @@ function crewSync() {
     if (c.role === 'look') { const z = D.g.L / 2 - 2.6; c.x = 0; c.y = -z * PPM; c.dir = 1; c.fresh = 0; }
     if (c.role === 'nest') { const z = D.g.masts[i - ng - 1]; c.x = 0; c.y = -z * PPM + 1; c.h = D.g.mastH * .8 + .1; c.dir = i % 2 ? 0 : 3; c.fresh = 0; } // up in the crow's nest
     D.crew.push(c); }
-  mateJoin(); if (D.grid) for (const c of D.crew) { if (c.role === 'nest' || c.role === 'mate') continue; const h = cellH(D.grid, ...cellOf(D.grid, c.x, c.y)); if (!isNaN(h)) c.h = h; if (c.fresh) { [c.x, c.y] = deckSpot(); c.fresh = 0; } }
+  mateJoin(); if (D.grid) for (const c of D.crew) { if (c.role === 'nest' || c.role === 'mate') continue; let h = cellH(D.grid, ...cellOf(D.grid, c.x, c.y)); if (isNaN(h) && !c.fresh) { const q = nearOpen(D.grid, ...cellOf(D.grid, c.x, c.y), 16); if (q) { c.x = D.grid.x0 + (q[0] + .5) * CELL; c.y = D.grid.y0 + (q[1] + .5) * CELL; if (c.role === 'gun') { c.x0g = c.x; c.y0g = c.y; } h = cellH(D.grid, ...q); } } if (!isNaN(h)) c.h = h; if (c.fresh) { [c.x, c.y] = deckSpot(); c.fresh = 0; } }
 }
 const warm = { id: '', D: null, run: null };
 function* shoreSteps(d, p) { const sc = { geo: coveGeo(d.g, p) }; yield; const s = coveGround(d.g, sc.geo, 1); yield; for (const _ of s.lift) yield; const gr = s.end(); yield; yield* gr.finish(); sc.ground = gr; yield; sc.props = sceneProps(d.g, sc.geo); yield; const F_ = view.nodeF || (view.nodeF = {}); for (const n of sc.geo.nodes) { const gone = nodeGone(sc.geo, n), k = n.k + n.v + gone; if (!F_[k]) { F_[k] = nodePix(n.k, n.v, gone); nodeShade(n.k, gone); yield; } } d.scenes[p.id] = sc; }
