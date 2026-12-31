@@ -83,8 +83,11 @@ const railAt = (g, x, z) => (x < 0 ? -1 : 1) * Math.round((g.hw(z) - .16) * 20) 
 function toRail(o) { // lines placed before they had a rail to sit on move to the nearest free stretch
   const g = D.g, B = { id: 'line', lv: 0 }, s = o.x < 0 ? -1 : 1; for (let d = 0; d < g.L; d += .25) for (const q of [1, -1]) for (const e of [s, -s]) { const z = Math.round((o.z + d * q) * 4) / 4, x = railAt(g, e, z); if (!why(B, x, z, o)) { Object.assign(o, { x, z, f: e, lv: 0, rail: 1 }); return; } } placed().splice(placed().indexOf(o), 1); give('line', 1); }
 // whether a thing you built still fits where it stands: inside the rails, on level floor, clear of the ship's own fittings and your other things
+// the way aboard: from the gangplank at the starboard entry port in to the open deck stays clear, so you can always come up it from the shore
+const gangway = (g, x, z, r) => x > 0 && Math.abs(z) < 1.4 + r && x + r > g.iw(0) - Math.min(3.4, g.iw(0) * .75);
+const entryOpen = () => { const M = reachMap(0); if (!M) return true; const [i, j] = cellOf(M.G, (D.g.iw(0) - .5) * PPM, 0); return !!M.R[j * M.G.gw + i]; }; // you can walk from the entry port to the wheel
 function fits(id, lv, x, z, self) {
-  const g = lv ? D.bl : D.g, r = BUILD(id).r, H = lv ? belowH : deckH; if (!g) return false; if (Math.abs(x) + r > Math.min(g.iw(z), g.iw(z + r * .7), g.iw(z - r * .7)) + .04 || z > g.L / 2 - 1.4 || z < (lv ? g.zs + .5 : -g.L / 2 + .8) + r * .5 || behindWall(g, x, z, lv)) return false;
+  const g = lv ? D.bl : D.g, r = BUILD(id).r, H = lv ? belowH : deckH; if (!g) return false; if (!lv && gangway(g, x, z, r)) return false; if (Math.abs(x) + r > Math.min(g.iw(z), g.iw(z + r * .7), g.iw(z - r * .7)) + .04 || z > g.L / 2 - 1.4 || z < (lv ? g.zs + .5 : -g.L / 2 + .8) + r * .5 || behindWall(g, x, z, lv)) return false;
   const h0 = H(g, x, z); if (h0 == null || lv && berthAt(g, x, z, r)) return false; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r, h = H(g, Math.sign(px) * Math.min(Math.abs(px), g.iw(pz) - .45), pz); if (h == null || Math.abs(h - h0) > .05) return false; }
   for (const o of lv ? D.bItems : D.items) { if (o.k === 'built' || !o.block && !['gun', 'wheel'].includes(o.k)) continue; const rr = o.k === 'wheel' ? 1.3 : o.k === 'gun' ? Math.max(o.r || .6, .8) + .25 : o.r || .5; if (Math.hypot(o.x - x, o.z - z) < rr + r) return false; }
   return placed().every(o => o === self || !!o.lv !== !!lv || BUILD(o.id).rail || Math.hypot(o.x - x, o.z - z) >= BUILD(o.id).r + r + .1);
@@ -93,7 +96,7 @@ function fits(id, lv, x, z, self) {
 function settleBuilt() {
   for (const o of [...placed()]) { if (BUILD(o.id)?.rail && o.rail && !o.lv) { o.x = railAt(D.g, o.f || (o.x < 0 ? -1 : 1), o.z); continue; } if (!BUILD(o.id) || BUILD(o.id).rail || fits(o.id, o.lv, o.x, o.z, o)) continue; let done = 0;
     for (let d = .25; d < 14 && !done; d += .25) for (let i = 0, n = Math.max(8, Math.round(d * 10)); i < n && !done; i++) { const a = i / n * 6.2832, x = Math.round((o.x * .9 + Math.cos(a) * d) * 4) / 4, z = Math.round((o.z + Math.sin(a) * d) * 4) / 4; if (fits(o.id, o.lv, x, z, o)) { o.x = x; o.z = z; done = 1; } }
-    if (!done && !(o.inv || []).some(Boolean) && give(o.id, 1) === 0) placed().splice(placed().indexOf(o), 1); } // no room anywhere: back into your bag, unless it holds things, which then stay where they were
+    if (!done && !(o.inv || []).some(Boolean) && o.id !== 'coffer' && give(o.id, 1) === 0) placed().splice(placed().indexOf(o), 1); } // no room anywhere: back into your bag, unless it holds things, which then stay where they were
 }
 // every thing you built has to be somewhere you can walk up to and use it: a free square of floor, joined to the stairs or the wheel, from where it is the nearest thing to use
 function reachMap(lv) {
@@ -122,7 +125,7 @@ function nearReach(M, x, z, r) { if (!M) return true; const { G, R } = M; if (!M
 function reachBuilt() { if (D.raid || D.boarding) return; const stuck = new Set();
   for (let pass = 0; pass < 240; pass++) { let fixed = 0;
     for (const lv of [0, 1]) { const M = reachMap(lv); if (!M) continue; const L = lv ? D.bItems : D.items;
-      for (const q of L.filter(o => o.k === 'built')) { const o = q.b, u = useFrom(M, q, o.x, o.z, lv); if (u) { o.use = u; continue; } if (stuck.has(o)) continue;
+      for (const q of L.filter(o => o.k === 'built')) { const o = q.b, u = useFrom(M, q, o.x, o.z, lv); if (u && !(!lv && gangway(D.g, o.x, o.z, BUILD(o.id).r))) { o.use = u; continue; } if (stuck.has(o)) continue;
         if (BUILD(o.id).rail) { const B = { id: o.id, lv: 0 }, sd = o.x < 0 ? -1 : 1; let to = null; for (let d = .25; d < D.g.L && !to; d += .25) for (const k of [1, -1]) for (const e of [sd, -sd]) { if (to) break; const z = Math.round((o.z + d * k) * 4) / 4, x = railAt(D.g, e, z); if (why(B, x, z, o)) continue; const ox = q.x, oz = q.z; q.x = x; q.z = z; if (useFrom(M, q, x, z, 0)) to = [x, z, e]; q.x = ox; q.z = oz; }
           if (to) { o.x = q.x = to[0]; o.z = q.z = to[1]; o.f = q.side = to[2]; q.px = o.x * PPM; q.y = -o.z * PPM; q.h = D.g.lv(o.z); fixed = 1; break; } stuck.add(o); continue; } // a fishing line moves along the rail to a stretch you can get to
         // it can't be reached: lift it and set it down again by the same rule as placing it by hand, so it can be reached and blocks nothing else
@@ -134,7 +137,8 @@ function reachBuilt() { if (D.raid || D.boarding) return; const stuck = new Set(
       if (fixed) break; }
     if (!fixed) break; }
   // still some that can't be reached, because the others wall them in: lift everything on that deck and set it all down again, nearest to the stairs first, each by the hand-placing rule
-  for (const lv of [0, 1]) { const L = lv ? D.bItems : D.items; if (![...stuck].some(o => !!o.lv === !!lv)) continue; const mine = L.filter(o => o.k === 'built' && !BUILD(o.b.id).rail); if (!mine.length) continue; const g = lv ? D.bl : D.g, sz = lv ? g.hole.z0 : g.hole?.z1 ?? 0;
+  const shut = !entryOpen(); // something walls off the way in from the gangplank
+  for (const lv of [0, 1]) { const L = lv ? D.bItems : D.items; if (![...stuck].some(o => !!o.lv === !!lv) && !(shut && !lv)) continue; const mine = L.filter(o => o.k === 'built' && !BUILD(o.b.id).rail); if (!mine.length) continue; const g = lv ? D.bl : D.g, sz = lv ? g.hole.z0 : g.hole?.z1 ?? 0;
     for (const q of mine) L.splice(L.indexOf(q), 1); buildWalk(D, lv); mine.sort((a, b) => Math.hypot(a.x, a.z - sz) - Math.hypot(b.x, b.z - sz));
     for (const q of mine) { const o = q.b, B = { id: o.id, lv }; B.keys = reachKeys(B); B.before = flood(B); const MV = reachMap(lv); let to = null;
       for (let d = 0; d < g.L && !to; d += .25) for (let k = 0, n = d ? Math.max(8, Math.round(d * 10)) : 1; k < n && !to; k++) { const a = k / n * 6.2832, x = Math.round((o.x + Math.cos(a) * d) * 4) / 4, z = Math.round((o.z + Math.sin(a) * d) * 4) / 4; if (nearReach(MV, x, z, BUILD(o.id).r) && !why(B, x, z)) to = [x, z]; }
@@ -203,7 +207,7 @@ function flood(B, x, z, self) { // everywhere you could still walk with the thin
 function why(B, x, z, self) {
   if (BUILD(B.id).rail) { const g = D.g; if (z > g.L / 2 - 4 || z < -g.L / 2 + 1.5) return 'NO RAIL TO HOLD IT THERE'; if (x > 0 && Math.abs(z) < 1.7) return 'THE GANGPLANK GOES THERE'; for (const o of D.items) if (o.k === 'gun' && o.side === Math.sign(x) && Math.abs(o.z - z) < 1.2) return 'THE GUN NEEDS ROOM'; for (const o of placed()) if (o !== self && !o.lv && Math.hypot(o.x - x, o.z - z) < BUILD(o.id).r + .75) return 'SOMETHING IS IN THE WAY'; return ''; }
   const low = B.lv, g = low ? D.bl : D.g, r = BUILD(B.id).r, H = low ? belowH : deckH, h0 = H(g, Math.sign(x) * Math.min(Math.abs(x), g.iw(z) - .45), z);
-  if (low && berthAt(g, x, z, r)) return 'THE CREW SLEEP THERE'; if (Math.abs(x) + r > Math.min(g.iw(z), g.iw(z + r * .7), g.iw(z - r * .7)) + .04 || z > g.L / 2 - 1.4 || z < (low ? g.zs + .5 : -g.L / 2 + .8) + r * .5) return 'TOO CLOSE TO THE SIDE'; if (behindWall(g, x, z, low)) return 'THE WALL WOULD HIDE IT THERE'; if (h0 == null) return low || !g.hole ? 'THE WAY MUST STAY OPEN' : 'NOT OVER THE STAIRS';
+  if (low && berthAt(g, x, z, r)) return 'THE CREW SLEEP THERE'; if (!low && gangway(g, x, z, r)) return 'THE GANGPLANK GOES THERE'; if (Math.abs(x) + r > Math.min(g.iw(z), g.iw(z + r * .7), g.iw(z - r * .7)) + .04 || z > g.L / 2 - 1.4 || z < (low ? g.zs + .5 : -g.L / 2 + .8) + r * .5) return 'TOO CLOSE TO THE SIDE'; if (behindWall(g, x, z, low)) return 'THE WALL WOULD HIDE IT THERE'; if (h0 == null) return low || !g.hole ? 'THE WAY MUST STAY OPEN' : 'NOT OVER THE STAIRS';
   for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r, h = H(g, Math.sign(px) * Math.min(Math.abs(px), g.iw(pz) - .45), pz); if (h == null) return low && Math.abs(pz - g.cabZ) < .5 ? 'A WALL IS IN THE WAY' : 'NOT OVER THE STAIRS'; if (Math.abs(h - h0) > .05) return 'THE FLOOR IS NOT LEVEL THERE'; }
   for (const o of low ? D.bItems : D.items) { if (!o.block && !['gun', 'wheel', 'hatch'].includes(o.k)) continue; const rr = o.k === 'wheel' ? 1.3 : o.k === 'gun' ? Math.max(o.r || .6, .8) + .25 : o.k === 'hatch' ? 0 : o.r || .5; if (rr && Math.hypot(o.x - x, o.z - z) < rr + r + .02) return o.k === 'gun' ? 'THE GUN NEEDS ROOM' : o.k === 'wheel' ? 'KEEP THE WHEEL CLEAR' : 'SOMETHING IS IN THE WAY'; if (o.k === 'wheel' && Math.hypot(o.x - x, o.z - 1 - z) < r + .8) return 'KEEP THE WHEEL CLEAR'; }
   if (!low) for (const c of D.crew) if (c.role === 'gun' && Math.hypot(c.x0g / PPM - x, -c.y0g / PPM - z) < r + .45) return 'A GUNNER STANDS THERE';

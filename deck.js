@@ -47,6 +47,7 @@ function deckItems(g, foe) {
   for (let i = 0; i < 1 + (t >> 1); i++) place('crate', .55, [-L * .3, L * .36], [.25, .65]);
   for (let i = 0; i < 2; i++) place('rope', .45, [-L * .3, L * .36], [.3, .7], { flat: 1, block: 0 });
   if (t >= 2) place('capstan', .55, [-L * .1, L * .1], [0, .05]);
+  { const c = it.find(o => o.k === 'capstan'); if (c) for (const m of g.masts) if (Math.abs(c.z - m) < 2.5 && Math.abs(c.x) < 1.2) { const z = m + Math.sign(c.z - m || 1) * 2.5; if (deckH(g, c.x, z) === 0 && it.every(o => o === c || Math.hypot(o.x - c.x, o.z - z) > (o.r || .5) + .55 + .6)) c.z = z; } } // room to walk between the capstan and the mast
   // the ship's boats, stowed on skids amidships between the fore and main masts: one on a brigantine, two side by side on the great ships
   if (t >= 2) { const bl = t >= 5 ? 5.6 : t >= 3 ? 4.8 : 4, bw = t >= 5 ? 1.75 : 1.55, xs = t >= 5 ? [-1.25, 1.25] : [0], ms2 = [...g.masts].sort((a, b) => b - a), zc0 = ms2.length > 1 ? (ms2[0] + ms2[1]) / 2 : L * .2;
     let done = 0; for (const xo of t >= 5 ? [0] : [0, -1.3, 1.3]) for (const dz of done ? [] : [0, -1.5, 1.5, -3, 3, -4.5, 4.5, 6]) { const zc = zc0 + dz, ok = xs.every(x0 => { const x = x0 + xo; return [-bl / 2, 0, bl / 2].every(u => { const z = zc + u; return deckH(g, x, z) === 0 && deckH(g, x + bw, z) === 0 && deckH(g, x - bw, z) === 0 && it.every(o => Math.hypot(o.x - x, o.z - z) > (o.r || .5) + 1) && (!g.hole || z < g.hole.z0 - 1.2 || z > g.hole.z1 + 1.2) && Math.abs(z - wz) > 2; }); });
@@ -68,14 +69,14 @@ function deckProps(g, items, d) {
   const { L, t } = g, R = rng(t * 53 + 3), mine = ((typeof save !== 'undefined' && save.put?.[d.id]) || []).filter(o => !o.lv), kinds = PROPS.slice(0, t + 1).flat(), want = 6 + t * 5, out = [], W = g.waist, ho = g.hole;
   const free = (x, z, r) => { const h = deckH(g, x, z); if (h == null || [[r, 0], [-r, 0], [0, r], [0, -r]].some(([a, b]) => deckH(g, x + a, z + b) !== h)) return false; if (Math.abs(z - (g.wz ?? -1e9)) < 2 || (ho && Math.abs(x) < 2.2 && z > ho.z0 - 1.8 && z < ho.z1 + 1.8) || (W && Math.abs(x) < W.wx + 1 + r && z > W.z0 - 1 && z < W.z1 + 1) || (x > 0 && Math.abs(z) < 2) || behindWall(g, x, z)) return false;
     if (g.t && Math.abs(z - g.qz) < 2 && Math.abs(x) < 2) return false; if (g.t >= 2 && Math.abs(z - g.fz) < 2 && Math.abs(x) < 2) return false; // the stairs up to the raised decks stay clear
-    return [...items, ...out].every(o => Math.hypot(o.x - x, o.z - z) > (o.k === 'gun' ? (t < 2 ? .95 : 1.35) : o.k === 'mast' ? .9 : o.r || .5) + r + (t < 2 ? .25 : .45)) && mine.every(o => Math.hypot(o.x - x, o.z - z) > r + 2.1); }; // and room left round anything of yours to walk up to it
+    return [...items, ...out].every(o => Math.hypot(o.x - x, o.z - z) > (o.k === 'gun' ? (t < 2 ? .95 : 1.35) : o.k === 'mast' ? 1.1 : o.r || .5) + r + (t < 2 ? .25 : .45)) && mine.every(o => Math.hypot(o.x - x, o.z - z) > r + 2.1); }; // and room left round anything of yours to walk up to it
   const spots = [];
   for (const s of [-1, 1]) { const gz = items.filter(o => o.k === 'gun' && o.side === s).map(o => o.z).sort((a, b) => a - b); for (let i = 0; i + 1 < gz.length; i++) if (gz[i + 1] - gz[i] > 2.6) spots.push([s, (gz[i] + gz[i + 1]) / 2, 1]);
     for (let z = -L / 2 + 2; z < L / 2 - 2.2; z += 1.6) spots.push([s, z, 0]); }
-  for (const m of g.masts) for (const s of [-1, 1]) spots.push([s, m - 1.3, 2], [s, m + 1.2, 2]);
+  for (const m of g.masts) for (const s of [-1, 1]) spots.push([s, m - (t < 2 ? 1.3 : 1.7), 2], [s, m + (t < 2 ? 1.2 : 1.7), 2]);
   if (t >= 2) for (let z = -L / 2 + 2.5; z < L / 2 - 2.5; z += 2.3) for (const s of [-1, 1]) spots.push([s, z + (R() - .5) * .8, 3]); // on the big decks, stores stacked in two lines inboard of the guns, with walkways either side
   spots.sort((a, b) => (b[2] === 3 ? 1.5 : b[2]) - (a[2] === 3 ? 1.5 : a[2]) || R() - .5); let last = '';
-  for (const [s, z, k] of spots) { if (out.length >= want) break; const r = .5, x = k === 2 ? s * 1.35 : k === 3 ? s * g.iw(z) * (.42 + R() * .1) : s * (g.iw(z) - .62); if (!free(x, z, r)) continue; let v = kinds[R() * kinds.length | 0]; if (v === last) v = kinds[(kinds.indexOf(v) + 1) % kinds.length]; last = v; out.push({ k: 'prop', v, side: s, x, z, r: v === 'lantern' ? .3 : r, block: 1 }); }
+  for (const [s, z, k] of spots) { if (out.length >= want) break; const r = .5, x = k === 2 ? s * Math.min(1.9, Math.max(1.35, g.iw(z) * .45)) : k === 3 ? s * g.iw(z) * (.42 + R() * .1) : s * (g.iw(z) - .62); if (!free(x, z, r)) continue; let v = kinds[R() * kinds.length | 0]; if (v === last) v = kinds[(kinds.indexOf(v) + 1) % kinds.length]; last = v; out.push({ k: 'prop', v, side: s, x, z, r: v === 'lantern' ? .3 : r, block: 1 }); }
   items.push(...out); return out;
 }
 /* ---------- painting the ship ---------- */
