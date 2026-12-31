@@ -100,7 +100,7 @@ function settleBuilt() {
 }
 // every thing you built has to be somewhere you can walk up to and use it: a free square of floor, joined to the stairs or the wheel, from where it is the nearest thing to use
 function reachMap(lv) {
-  const G = lv ? D.low : D.grid; if (!G) return null; const g = lv ? D.bl : D.g, s = lv ? [0, -(g.hole.z0 - .5) * PPM] : [0, -((D.wheel?.z ?? -g.L / 2 + 3) - 1.1) * PPM], st = nearOpen(G, ...cellOf(G, ...s), 6); if (!st) return null;
+  const G = lv ? D.low : D.grid; if (!G) return null; const g = lv ? D.bl : D.g, s = lv ? [0, -(g.hole.z0 - .5) * PPM] : [0, -((D.wheel?.z ?? -g.L / 2 + 3) + 1.5) * PPM], st = nearOpen(G, ...cellOf(G, ...s), 6); if (!st) return null;
   const R = new Uint8Array(G.gw * G.gh), q = [st[1] * G.gw + st[0]]; R[q[0]] = 1;
   while (q.length) { const k = q.pop(), i = k % G.gw, j = k / G.gw | 0, h = G.H[k]; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { if (!a && !b) continue; const ni = i + a, nj = j + b, nh = cellH(G, ni, nj); if (isNaN(nh) || Math.abs(nh - h) > .5 || a && b && (isNaN(cellH(G, i + a, j)) || isNaN(cellH(G, i, j + b)))) continue; const nk = nj * G.gw + ni; if (!R[nk]) { R[nk] = 1; q.push(nk); } } }
   return { G, R };

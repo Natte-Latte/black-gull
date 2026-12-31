@@ -59,14 +59,32 @@ function deckItems(g, foe) {
   if (foe) return it; const mine = (typeof save !== 'undefined' && save.put?.[d.id]) || []; // a boat never lands on anything you have already put on deck
   if (g.waist && mine.some(o => !o.lv && Math.abs(o.x) < g.waist.wx + 1.2 && o.z > g.waist.z0 - 1.2 && o.z < g.waist.z1 + 1.2)) g.waist = null; // nor is the waist opened under anything of yours
   if (mine.some(o => !o.lv && it.some(b => (b.k === 'boat' || b.k === 'boatb') && Math.hypot(b.x - o.x, b.z - o.z) < 2.2))) { for (let i = it.length; i--;) if (it[i].k === 'boat' || it[i].k === 'boatb') it.splice(i, 1); }
+  bigPieces(g, it, mine.filter(o => !o.lv));
   return it.filter(o => !['chest', 'barrel', 'crate', 'rope'].includes(o.k)); // the only barrels aboard are ones you placed, so every one opens
+}
+// the big pieces that give each deck its shape: on the bigger ships a chart house across the quarterdeck behind the wheel, and on every ship a raised cargo hatch with the cargo lashed down on it under a tarpaulin.
+// Each one is walled off on the walk grid by a row of hidden posts, and none goes where you have put something
+function bigPieces(g, it, mine) {
+  const { L, t } = g, iw = z => g.iw(z), wz = g.wz, ho = g.hole, posts = (o, ax, az) => { for (let x = -ax + .45; x <= ax - .44; x += .6) for (let z = -az + .45; z <= az - .44; z += .6) it.push({ k: 'boatb', x: o.x + x, z: o.z + z, r: .45, block: 1, flat: 1 }); };
+  const clear = (x, z, ax, az, lv) => { for (const [a, b] of [[-ax, -az], [ax, -az], [-ax, az], [ax, az], [0, 0], [-ax, 0], [ax, 0], [0, -az], [0, az]]) if (deckH(g, x + a, z + b) !== lv) return false; const near = (o, m) => Math.max(Math.abs(o.x - x) - ax, 0) ** 2 + Math.max(Math.abs(o.z - z) - az, 0) ** 2 < m * m;
+    if (it.some(o => o.k !== 'rope' && near(o, (o.r || .5) + (o.k === 'gun' ? .5 : o.k === 'wheel' ? 1.4 : o.k === 'mast' ? .6 : .85)))) return false; if (mine.some(o => near(o, BUILD(o.id).r + 1.1))) return false;
+    if (ho && z + az > ho.z0 - 1.4 && z - az < ho.z1 + 1.4 && ax > .1) return false; if (g.t && Math.abs(z - g.qz) < az + 2.8 || t >= 2 && Math.abs(z - g.fz) < az + 2.8) return false; if (x + ax > 0 && Math.abs(z) < az + 2 && x + ax > iw(0) - 3.4) return false; return true; };
+  // the chart house, aft of the wheel, with room left to stand at the wheel and to walk round it
+  if (t >= 2) { const gap = 2.6, az = Math.min(t >= 4 ? 1.7 : t >= 3 ? 1.45 : 1.1, (wz - gap + L / 2 - 1.1) / 2), z = wz - gap - az, ax = Math.min(2.4, iw(z) * .45); if (az >= .75 && clear(0, z, ax, az, g.qh)) { const o = { k: 'struct', v: 'chart', x: 0, z, r: Math.min(ax, az), ax, az, block: 1 }; it.push(o); posts(o, ax, az); } }
+  // the cargo hatch: in the widest free stretch of the main deck's middle; the capstan makes way and goes elsewhere if it must
+  { const ax = [.9, 1, 1.15, 1.3, 1.4][Math.min(4, t)], cap = it.find(o => o.k === 'capstan'); let az = [1.1, 1.2, 1.4, 1.6, 1.8][Math.min(4, t)], best = null, bd = -1;
+    for (const tryCap of cap ? [false, true] : [false]) { if (best != null) break; if (tryCap) it.splice(it.indexOf(cap), 1);
+      for (let a = az; a >= .84 && best == null; a -= .15) for (let z = -L / 2 + 2; z < L / 2 - 2; z += .25) { if (!clear(0, z, ax, a, 0)) continue; const room = Math.min(...it.filter(o => o.block && !o.flat).map(o => Math.hypot(o.x, o.z - z))); if (room > bd) { bd = room; best = z; az = a; } }
+      if (tryCap && best == null) it.push(cap); }
+    if (best != null) { const o = { k: 'struct', v: 'cargo', x: 0, z: best, r: Math.min(ax, az), ax, az, block: 1 }; it.push(o); posts(o, ax, az);
+      if (cap && !it.includes(cap)) for (let n = 0; n < 600 && !it.includes(cap); n++) { const z = (n % 200 / 200 - .5) * L * .7, x = [0, -1.6, 1.6][n / 200 | 0]; if (clear(x, z, .75, .75, 0)) { cap.x = x; cap.z = z; it.push(cap); } } } }
 }
 
 // the ship's stores and gear, set along the bulwarks between the guns, at the foot of the masts and on the raised decks, so no stretch of her is bare.
 // Each ship has her own mix, laid out by her own seed; nothing goes where you have put something, in a gunner's way, or across the paths to the wheel, the stairs and the gangway
 const PROPS = [['kegs', 'crates', 'chest', 'butt', 'crates', 'kegs'], ['coop', 'chest', 'kegs'], ['shot', 'buckets', 'crates'], ['shot', 'tubs'], ['lantern', 'shot', 'buckets'], ['kegs', 'shot', 'chest'], ['lantern', 'drum', 'shot']];
 function deckProps(g, items, d) {
-  const { L, t } = g, mine = ((typeof save !== 'undefined' && save.put?.[d.id]) || []).filter(o => !o.lv), want = 6 + t * 5, out = [], W = g.waist, ho = g.hole;
+  const { L, t } = g, mine = ((typeof save !== 'undefined' && save.put?.[d.id]) || []).filter(o => !o.lv), want = 4 + t * 3, out = [], W = g.waist, ho = g.hole;
   const free = (x, z, r) => { const h = deckH(g, x, z); if (h == null || [[r, 0], [-r, 0], [0, r], [0, -r]].some(([a, b]) => deckH(g, x + a, z + b) !== h)) return false; if (Math.abs(z - (g.wz ?? -1e9)) < 2 || (ho && Math.abs(x) < 2.2 && z > ho.z0 - 1.8 && z < ho.z1 + 1.8) || (W && Math.abs(x) < W.wx + 1 + r && z > W.z0 - 1 && z < W.z1 + 1) || (x > 0 && Math.abs(z) < 2) || behindWall(g, x, z)) return false;
     if (g.t && Math.abs(z - g.qz) < 2 && Math.abs(x) < 2) return false; if (g.t >= 2 && Math.abs(z - g.fz) < 2 && Math.abs(x) < 2) return false; // the stairs up to the raised decks stay clear
     return [...items, ...out].every(o => Math.hypot(o.x - x, o.z - z) > (o.k === 'gun' ? (t < 2 ? .95 : 1.35) : o.k === 'mast' ? 1.1 : o.r || .5) + r + (t < 2 ? .25 : .45)) && mine.every(o => Math.hypot(o.x - x, o.z - z) > r + 2.1); }; // and room left round anything of yours to walk up to it
@@ -78,7 +96,6 @@ function deckProps(g, items, d) {
   if (ho && t >= 2) spots.push([(ho.z0 + ho.z1) / 2, 'hatch', 4]);
   for (const m of g.masts) spots.push([m - (t < 2 ? 1.3 : 1.7), 'mast', 3], [m + (t < 2 ? 1.2 : 1.7), 'mast', 3]);
   for (let z = -L / 2 + 2; z < L / 2 - 2.2; z += 1.6) spots.push([z, 'rail', 1]);
-  if (t >= 2) for (let z = -L / 2 + 2.5; z < L / 2 - 2.5; z += 2.3) spots.push([z, 'row', 2]); // on the big decks a tidy row each side inboard of the guns, with a walkway either side
   spots.sort((a, b) => b[2] - a[2] || a[0] - b[0]);
   for (const [z, k] of spots) { if (out.length >= want) break; const zk = k === 'rail' ? zone(z) : k === 'row' ? 'row' + zone(z) : k, v = run(KIND[zk], n[zk] || 0); if (!v) continue; const r = v === 'lantern' ? .3 : .5;
     const xOf = s => k === 'mast' ? s * Math.min(1.9, Math.max(1.35, g.iw(z) * .45)) : k === 'hatch' ? s * Math.min(2.75, g.iw(z) - .8) : k === 'row' ? s * Math.max(g.iw(z) * .48, g.iw(z) - 3) : s * (g.iw(z) - (v === 'bench' ? .5 : .62));
@@ -230,12 +247,12 @@ function shadowsOf(g, items) {
   return S;
 }
 // a thing's shadow: a dark patch where it stands, and a lighter one cast the way the masts' shadows fall, to starboard and forward, longer the taller it is
-const SUN = [.62, .38], SHADOWS = new Map(); // metres of shadow across and forward for each metre of height
+const SUN = [.85, .42], SHADOWS = new Map(); // metres of shadow across and forward for each metre of height
 const FOOT = { kegs: [.55, .5, 1.35], crates: [.5, .45, 1.25], chest: [.58, .36, .7], butt: [.45, .45, 1.5], shot: [.62, .3, .7], coop: [.64, .4, .85], buckets: [.66, .2, 1], tubs: [.58, .36, .5], lantern: [.16, .16, 2], drum: [.38, .38, .8], stack: [.72, .52, 1.45], kegrack: [.45, .85, .8], bench: [.28, .95, .55] };
 const BUILT_H = { barrel: .95, coffer: .75, bunk: 1.1, line: 1, butt: 1.2, rack: 1.4, locker: 1.3, furnace: 1.2, stove: 1.1, loom: 1.3, still: 1.3 };
 function footOf(o) {
   if (o.flat || ['mast', 'hatch', 'rope', 'boatb', 'stairs', 'lamp', 'gold'].includes(o.k)) return null;
-  if (o.k === 'prop') return FOOT[o.v] || [.5, .4, .9]; if (o.k === 'boat') return [o.bw / 2 + .3, o.bl / 2 + .3, 2.1];
+  if (o.k === 'prop') return FOOT[o.v] || [.5, .4, .9]; if (o.k === 'boat') return [o.bw / 2 + .3, o.bl / 2 + .3, 2.1]; if (o.k === 'struct') return [o.ax, o.az, o.v === 'chart' ? 2.1 : 1.5];
   if (o.k === 'built') { const r = (typeof BUILD === 'function' && BUILD(o.b?.id)?.r) || o.r || .5; return [r * .8, r * .8, BUILT_H[o.b?.id] ?? .9]; }
   return { chest: [.58, .38, .75], barrel: [.34, .34, .95], crate: [.5, .5, .9], capstan: [.45, .45, 1], wheel: [.42, .3, 1.3], gun: [.62, .34, .55], part: [(o.r || .5) * .8, (o.r || .5) * .7, .8] }[o.k] || [(o.r || .5) * .8, (o.r || .5) * .8, .8];
 }
@@ -245,7 +262,7 @@ function shadowOf(o, low) {
   const cv = document.createElement('canvas'); cv.width = w; cv.height = hh; const c = cv.getContext('2d'), im = c.createImageData(w, hh), d = im.data, R = Math.min(ax, az) * .55;
   const inside = (x, z, k) => { const qx = Math.abs(x) - (ax * k - R), qz = Math.abs(z) - (az * k - R); return Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) < R; }; // a rounded box
   for (let j = 0; j < hh; j++) for (let i = 0; i < w; i++) { const x = (i + u0 + .5) / PPM, z = -(j + v0 + .5) / (PPM * DS); let a = 0;
-    if (inside(x, z, 1.08)) a = low ? .28 : .38; else if (h) for (let t = .1; t <= 1; t += .1) if (inside(x - sx * t, z - sz * t, .92)) { a = t < .55 ? .3 : .2; break; }
+    if (inside(x, z, 1.1)) a = low ? .34 : .5; else if (h) for (let t = .1; t <= 1; t += .1) if (inside(x - sx * t, z - sz * t, .95)) { a = t < .6 ? .44 : .32; break; }
     if (a) { const k = (j * w + i) * 4; d[k] = 14; d[k + 1] = 10; d[k + 2] = 28; d[k + 3] = a * 255; } }
   c.putImageData(im, 0, 0); s = { cv, ox: -u0, oy: -v0 }; SHADOWS.set(key, s); return s;
 }
@@ -277,7 +294,9 @@ function itemPix(k, g, o, st = 0) {
     if (st) { const low = yard - (yard - 1.9) * (st === 1 ? .42 : .68); cloth(yard - .1, low, ya * .95, st === 2 ? 1.5 : .8, .05); cloth(tg - .1, top + .55, ya * .66, st === 2 ? .9 : .5, -.01); } else { furl(yard, ya * .92, .3); furl(tg, ya * .62, .2); if (U.sailcloth) for (const [y, h, r] of [[yard, ya * .92, .32], [tg, ya * .62, .22]]) for (const s of [-.8, -.45, .45, .8]) p.bone('#b8935c', [s * h, y - .16, -.18], [s * h + .16, y - .16, -.18], r); }
     if (U.studding) for (const s of [-1, 1]) { p.bone('#6a4430', [s * ya * .8, yard + .12, -.14], [s * ya * 1.6, yard + .2, -.14], .08); p.ball(gold, s * ya * 1.6, yard + .2, -.14, .11); if (st) { p.fix = 226; p.quad(sail, [s * ya * 1.04, yard, 0], [s * ya * 1.55, yard + .1, 0], [s * ya * 1.58, yard - (yard - 1.9) * .55, .7], [s * ya * 1.08, yard - (yard - 1.9) * .6, .8], .9); p.fix = 0; } else p.bone(sail, [s * ya * .95, yard - .02, -.2], [s * ya * 1.5, yard + .05, -.2], .17); }
     for (const [y, h] of [[yard, ya], [tg, ya * .72]]) { p.bone('#6a4430', [0, y, -.12], [-h, y, -.12], .15, .08); p.bone('#6a4430', [0, y, -.12], [h, y, -.12], .15, .08); for (const s of [-1, 1]) { p.ball(gold, s * h, y, -.12, .11); p.bone('#2e221e', [0, Math.min(Hm, y + 1.5), 0], [s * h * .9, y + .1, -.1], .028); } }
-    if (o.i === (g.masts.length === 3 ? 1 : 0)) { for (let i = 0; i < 7; i++) { const f = i => [i * .32, Hm + .95 + Math.sin(i * 1.1) * .1, 0], a = f(i), b = f(i + 1); p.fix = 224; p.quad('#1a1422', a, b, [b[0], b[1] - 1.25, 0], [a[0], a[1] - 1.25, 0], .35 + (i % 3) * .16); } p.fix = 0; p.bone(wood, [0, Hm, .1], [0, Hm + 1.1, .1], .08); p.ball('#f4f4f4', 1.1, Hm + .42, -.1, .3, .27, .95); p.bone('#f4f4f4', [.7, Hm + .02, -.1], [1.5, Hm + .16, -.1], .06); }
+    if (o.i === (g.masts.length === 3 ? 1 : 0)) { const n = 6, ca = .55, sa = .84, F = (u, y) => [u * 1.35 * ca, Hm + .95 - y + Math.sin(u * 5 + .5) * .1 * u, u * 1.35 * sa]; // the Jolly Roger flies forward and to starboard, so you see it at an angle and it hides little of the deck below
+      for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n; p.fix = 224; p.quad('#1a1422', F(a, 0), F(b, 0), F(b, .78), F(a, .78), .35 + (i % 2) * .2); p.quad('#1a1422', F(a, .78), F(b, .78), F(b, 0), F(a, 0), .3); }
+      p.fix = 0; p.bone(wood, [0, Hm, 0], [0, Hm + 1.05, 0], .07); p.ball('#f4f4f4', ...F(.5, .34), .17, .15, .95); for (const s2 of [-1, 1]) p.bone('#f4f4f4', F(.32, .52 + s2 * .1), F(.68, .52 - s2 * .1), .05); }
     return p.done();
   }
   if (k === 'gun') { const p = P(50, 40, 27), s = o.side, X = x => s * x; // iron barrel with bands, stepped carriage, trucks, tackle and a rack of shot
@@ -319,6 +338,7 @@ function itemPix(k, g, o, st = 0) {
     box(p, '#5a3a26', 0, Y - .1, 0, hw * 2 + .22, .12, hl * 2 + .22, 1); for (const s2 of [-1, 1]) box(p, '#3a2a20', s2 * (hw - .12), 0, 0, .14, Y, hl * 2 + .04, 1); // the roof's edge, and corner posts
     box(p, '#4a3020', 0, 0, -hl - .02, .62, .82, .04, 1); box(p, '#d8a838', .2, .42, -hl - .05, .06, .06, .02, 1); // the door, aft
     for (const s2 of [-1, 1]) { box(p, '#2a3448', s2 * (hw + .01), .5, 0, .03, .3, .5, 1); box(p, '#c8963a', s2 * (hw + .02), .48, 0, .03, .04, .58, 1); }
+    p.bone('#3a3a44', [hw - .3, Y, -hl + .35], [hw - .3, Y + 1.15, -hl + .35], .1); box(p, '#2a2a34', hw - .3, Y + 1.15, -hl + .35, .34, .08, .34, 1); // the cookhouse's stovepipe
     const half = u => hb * (u > 0 ? Math.pow(Math.max(0, 1 - u * u), .6) : .6 + .4 * Math.pow(Math.max(0, 1 - u * u), .45)), U = i => i / N * 1.96 - .98, zz = u => u * bl / 2, B = Y + .14;
     const both = (c, A, B2, C, D2, l) => { p.quad(c, A, B2, C, D2, l); p.quad(c, D2, C, B2, A, l); };
     for (const s of [-1, 1]) { p.slab('#4a3020', 0, Y, s * bl * .26, bw + .2, .16, .28); }
@@ -332,6 +352,22 @@ function itemPix(k, g, o, st = 0) {
     for (const u of [-.55, -.15, .25, .6]) p.slab('#c89a68', 0, B + .26, zz(u), half(u) * 2 - .26, .07, .22);
     for (const s of [-1, 1]) p.bone('#e0bc84', [s * .28, B + .38, -bl * .34], [s * .24, B + .38, bl * .3], .04); p.ball('#c8b088', .12, B + .34, -bl * .33, .2, .12, .7);
     for (const s of [-1, 1]) p.bone('#c8b088', [s * (hw + .02), Y + .02, -bl * .2], [s * half(-.2) * .9, B + .5, -bl * .2], .025), p.bone('#c8b088', [s * (hw + .02), Y + .02, bl * .22], [s * half(.22) * .9, B + .5, bl * .22], .025); // lashings down to the roof
+    return p.done(); }
+  if (k === 'struct') { const { ax, az, v } = o, H = v === 'chart' ? 2.1 : 1.6, w = Math.ceil(ax * 2 * PPM + 26), oy = Math.ceil((az * DS + H * DC) * PPM + 10), p = P(w, Math.ceil(oy + az * DS * PPM + 12), oy);
+    if (v === 'chart') { // a cabin across the quarterdeck: planked walls, windows with gilt frames, a lantern at each corner, and a skylight on its roof
+      box(p, '#8a5c3a', 0, 0, 0, ax * 2, 1.7, az * 2, 1); for (let y = .25; y < 1.6; y += .24) { p.fix = 200; p.quad('#6e4a30', [-ax, y, -az - .003], [ax, y, -az - .003], [ax, y + .035, -az - .003], [-ax, y + .035, -az - .003], .7); p.quad('#6e4a30', [-ax - .003, y, -az], [-ax - .003, y, az], [-ax - .003, y + .035, az], [-ax - .003, y + .035, -az], .5); p.quad('#6e4a30', [ax + .003, y, -az], [ax + .003, y, az], [ax + .003, y + .035, az], [ax + .003, y + .035, -az], .5); } p.fix = 0;
+      for (const sx of [-1, 1]) box(p, '#4a2e1e', sx * (ax - .09), 0, -az + .09, .18, 1.72, .18, 1); box(p, '#4a2e1e', 0, 0, -az, ax * 2, .16, .06, 1);
+      const nw = Math.max(2, Math.round(ax * 1.2)); for (let i = 0; i < nw; i++) { const x = -ax + (i + .5) * ax * 2 / nw; box(p, '#c8963a', x, .78, -az - .02, .62, .6, .03, 1); box(p, '#2a3448', x, .82, -az - .04, .5, .5, .02, 1); box(p, '#c8963a', x, 1.06, -az - .05, .5, .04, .02, 1); }
+      for (const sx of [-1, 1]) { box(p, '#c8963a', sx * (ax + .02), .8, 0, .03, .56, .9, 1); box(p, '#2a3448', sx * (ax + .04), .84, 0, .02, .46, .76, 1); }
+      box(p, '#3e2a1e', 0, 1.7, 0, ax * 2 + .3, .14, az * 2 + .3, 1); box(p, '#c8963a', 0, 1.84, -az - .13, ax * 2 + .3, .05, .06, 1); for (let x = -ax; x < ax; x += .3) box(p, '#2e2018', x, 1.845, 0, .04, .01, az * 2 + .2, 1); // a dark planked roof with a gilt edge box(p, '#6a4428', 0, 1.88, 0, 1.1, .3, .8, 1); box(p, '#9ab8c8', 0, 2.18, 0, .9, .04, .6, 1); box(p, '#c8963a', 0, 2.2, 0, .06, .02, .6, 1);
+      for (const sx of [-1, 1]) { p.bone('#3a2a22', [sx * (ax + .1), 1.3, -az - .1], [sx * (ax + .1), 1.6, -az - .1], .03); box(p, '#ffd27a', sx * (ax + .1), 1.1, -az - .1, .18, .22, .18, 1); } }
+    else { // a raised hatch with a deep coaming, and on it the cargo lashed down as one load under a tarpaulin, with ropes over it to ring bolts
+      box(p, '#5a3a26', 0, 0, 0, ax * 2, .42, az * 2, 1); box(p, '#8a6040', 0, .42, 0, ax * 2 - .08, .05, az * 2 - .08, 1);
+      box(p, '#a8784a', -ax * .45, .47, -az * .4, ax * .9, .6, az * .9, 1); box(p, '#9a6c40', ax * .45, .47, -az * .4, ax * .9, .55, az * .9, 1); box(p, '#b88a58', 0, .47, az * .45, ax * 1.7, .7, az * .9, 1);
+      box(p, '#5e5a44', 0, 1.02, 0, ax * 1.85, .38, az * 1.85, 1); box(p, '#6a6650', 0, 1.4, 0, ax * 1.5, .12, az * 1.5, 1); // the tarred tarpaulin
+      for (const f of [-.5, 0, .5]) { const zz = f * az * 1.6; p.bone('#d8c090', [-ax + .06, .44, zz], [-ax * .92, 1.42, zz], .03); p.bone('#d8c090', [-ax * .92, 1.44, zz], [ax * .92, 1.44, zz], .03); p.bone('#d8c090', [ax * .92, 1.42, zz], [ax - .06, .44, zz], .03); }
+      for (const f of [-.45, .45]) { const xx = f * ax * 1.6; p.bone('#d8c090', [xx, .44, -az + .06], [xx, 1.44, -az * .92], .03); p.bone('#d8c090', [xx, 1.45, -az * .92], [xx, 1.45, az * .92], .03); }
+      for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) p.ball('#3a3a44', a * (ax - .06), .44, b * (az - .06), .07); }
     return p.done(); }
   if (k === 'rope') { const p = P(16, 12, 7); p.ball('#c8b088', 0, .06, 0, .42, .42 * DS, .7); p.ball('#8a7450', 0, .1, 0, .16, .16 * DS, .5); return p.done(); }
   if (k === 'capstan') { const p = P(24, 24, 16); p.bone('#7a5238', [0, 0, 0], [0, .95, 0], .36, .3); p.ball('#8a5a34', 0, .95, 0, .4, .4 * DS, .8); for (let i = 0; i < 4; i++) { const t = i * .785; p.bone('#a8703c', [0, .8, 0], [Math.cos(t) * .95, .8, Math.sin(t) * .95], .05); p.bone('#a8703c', [0, .8, 0], [-Math.cos(t) * .95, .8, -Math.sin(t) * .95], .05); } return p.done(); }
