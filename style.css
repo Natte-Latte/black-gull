@@ -188,30 +188,21 @@ h1, h2, #big, .drawer h2, #chart h2 { font-family: var(--fh); letter-spacing: 0;
 .two { display: grid; gap: 5px; }
 
 /* ---------- the loading screen ---------- */
-#load { position: fixed; inset: 0; z-index: 50; overflow: hidden; background: #1c1638; transition: opacity .8s ease; }
+#load { position: fixed; inset: 0; z-index: 50; overflow: hidden; background: linear-gradient(#141434 0%, #3a2462 28%, #8a3a62 44%, #e07a4a 53%, #ffcf8a 55%, #3a3654 55.4%, #18284a 70%, #0a1830 100%); transition: opacity .8s ease; }
 #load.gone { opacity: 0; pointer-events: none; }
-#load canvas { position: absolute; image-rendering: pixelated; display: block; visibility: hidden; } #load.on canvas { visibility: visible; }
-#ldSky { left: 0; top: 0; width: 100vw; height: calc(var(--hz) + var(--u)); }
-.ldSea { left: 0; width: calc(var(--u) * var(--T)); will-change: transform; animation: ldSlide 26s linear infinite; }
-#ldSea1 { top: calc(var(--hz) + var(--u)); height: calc(var(--u) * 20); } #ldSea2 { top: calc(var(--hz) + var(--u) * 11); height: calc(var(--u) * 26); animation-duration: 15s; } #ldSea3 { top: calc(var(--hz) + var(--u) * 21); animation-duration: 9s; }
-#ldGlow { left: calc(50% - var(--u) * 30); top: calc(var(--hz) + var(--u) * 2); width: calc(var(--u) * 60); height: calc(var(--u) * 34); opacity: .75; animation: ldGlow 1.8s steps(3) infinite alternate; }
-#ldBoat { position: absolute; left: calc(50% - var(--u) * 48); top: calc(var(--hz) - var(--u) * 57); width: calc(var(--u) * 96); height: calc(var(--u) * 82); transform-origin: 50% 84%; animation: ldRock 4.6s ease-in-out infinite; will-change: transform; }
-#ldShip { left: 0; top: 0; width: 100%; height: 100%; } #ldFlag { left: calc(var(--u) * 47); top: calc(var(--u) * -4); width: calc(var(--u) * 14); height: calc(var(--u) * 9); transform-origin: 0 50%; animation: ldFlag .9s steps(4) infinite alternate; }
-.ldBird { width: calc(var(--u) * 9); height: calc(var(--u) * 5); left: 0; animation: ldFly 19s linear infinite; } .ldBird:nth-of-type(2) { top: calc(var(--hz) * .5); } .ldBird:nth-of-type(3) { top: calc(var(--hz) * .57); animation-delay: -3s; width: calc(var(--u) * 6); height: calc(var(--u) * 3.4); } .ldBird:nth-of-type(4) { top: calc(var(--hz) * .44); animation-delay: -11s; animation-duration: 24s; }
-#ldWake { left: calc(50% - var(--u) * 54); top: calc(var(--hz) + var(--u) * 9); width: calc(var(--u) * 104); height: calc(var(--u) * 12); animation: ldGlow 1.1s steps(3) infinite alternate; }
-#ldFar { left: 14vw; top: calc(var(--hz) - var(--u) * 10); width: calc(var(--u) * 18); height: calc(var(--u) * 12); animation: ldFar 60s linear infinite; } #ldLamp { left: calc(var(--lx) - var(--u) * 3); top: calc(var(--hz) - var(--u) * 23); width: calc(var(--u) * 9); height: calc(var(--u) * 9); animation: ldLamp 2.4s steps(2) infinite; }
-@keyframes ldFar { to { transform: translateX(-10vw); } } @keyframes ldLamp { 0%, 60% { opacity: 1; } 61%, 100% { opacity: .15; } }
 #timing { position: fixed; left: calc(env(safe-area-inset-left, 0px) + 6px); top: calc(env(safe-area-inset-top, 0px) + 44px); z-index: 60; max-width: min(92vw, 520px); padding: 6px 8px; background: rgba(8, 10, 20, .82); color: #b8f0c0; font: 13px/1.3 ui-monospace, Menlo, monospace; white-space: pre-wrap; pointer-events: none; }
+#ldBack { position: absolute; left: 0; top: 0; width: 100%; opacity: 0; transition: opacity .6s ease; } #ldBack.on { opacity: 1; }
+#ldShipBox { position: absolute; left: 50%; top: 40%; width: 80vw; aspect-ratio: 1500 / 1320; opacity: 0; transition: opacity .6s ease; transform-origin: 36% 75.8%; animation: ldSwell 7s ease-in-out infinite; will-change: transform; } #ldShipBox.on { opacity: 1; } #ldShipImg { display: block; width: 100%; height: 100%; }
+.ldLamp { position: absolute; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 236, 170, .75), rgba(255, 170, 70, .3) 55%, rgba(255, 150, 60, 0)); mix-blend-mode: screen; animation: ldLamp 2.6s ease-in-out infinite; }
+#ldSafe { position: absolute; visibility: hidden; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+@keyframes ldSwell { 0%, 100% { transform: translateY(0) rotate(-.5deg); } 50% { transform: translateY(-.9%) rotate(.6deg); } }
+@keyframes ldLamp { 0%, 100% { opacity: .85; } 20% { opacity: 1; } 35% { opacity: .7; } 55% { opacity: .95; } 80% { opacity: .78; } }
+@media (prefers-reduced-motion: reduce) { #ldShipBox, .ldLamp { animation: none; } }
 #ldTop { position: absolute; left: 0; right: 0; top: calc(var(--t) + 6vh); text-align: center; } #ldTop h1 { margin: 0; font-family: var(--fh); font-weight: 400; font-size: clamp(62px, 20vw, 118px); line-height: 1; color: var(--gold); text-shadow: 0 4px 0 #8a4a1c, 0 7px 0 var(--ink), 3px 0 0 var(--ink), -3px 0 0 var(--ink), 0 -3px 0 var(--ink); } #ldTop p { margin: 10px 0 0; font-size: 19px; color: #f4e4bc; text-shadow: 0 2px 0 var(--ink); }
-#ldLow { position: absolute; left: 50%; bottom: calc(var(--b) + 7vh); width: min(78vw, 340px); transform: translateX(-50%); text-align: center; } #ldCap { margin: 0 0 8px; font-size: 19px; color: #f4e4bc; text-shadow: 0 2px 0 var(--ink), 2px 0 0 var(--ink), -2px 0 0 var(--ink); }
+#ldLow { position: absolute; left: 50%; bottom: calc(var(--b) + 7vh); width: min(78vw, 340px); transform: translateX(-50%); text-align: center; } #ldLow::before { content: ''; position: absolute; inset: -22px -34px -18px; z-index: -1; background: radial-gradient(closest-side, rgba(8, 8, 26, .72), rgba(8, 8, 26, .45) 60%, rgba(8, 8, 26, 0)); } /* a soft shadow behind the words, so they read over the sun on the water */ #ldCap { margin: 0 0 8px; font-size: 19px; color: #f4e4bc; text-shadow: 0 2px 0 var(--ink), 2px 0 0 var(--ink), -2px 0 0 var(--ink); }
 #ldRail { height: 20px; padding: 4px; box-sizing: border-box; background: #1a1422; box-shadow: 0 0 0 3px #8a5a34, 0 0 0 5px var(--ink), 0 6px 0 4px rgba(10, 6, 20, .5); overflow: hidden; } #ldBar { display: block; height: 100%; background: repeating-linear-gradient(90deg, transparent 0 14px, rgba(90, 40, 10, .35) 14px 16px), linear-gradient(#ffe08a 0 34%, #ffc23a 34% 68%, #d8923a 68%); transform: scaleX(.05); transform-origin: 0 50%; transition: transform .45s ease-out; will-change: transform; }
-@keyframes ldSlide { to { transform: translateX(-50%); } }
-@keyframes ldRock { 0%, 100% { transform: translateY(0) rotate(-2.2deg); } 50% { transform: translateY(calc(var(--u) * -2.4)) rotate(2.4deg); } }
-@keyframes ldFlag { from { transform: skewY(-7deg) scaleX(1); } to { transform: skewY(8deg) scaleX(.86); } }
-@keyframes ldFly { from { transform: translate(-12vw, 0); } 50% { transform: translate(50vw, calc(var(--u) * -4)); } to { transform: translate(112vw, 0); } }
-@keyframes ldGlow { from { opacity: .45; } to { opacity: .85; } }
+@media (min-aspect-ratio: 13/10) { #ldTop { right: auto; left: max(4vw, calc(env(safe-area-inset-left) + 12px)); text-align: left; } } /* on a wide screen the title sits top left, so the ship can stand tall beside it */
 @media (max-height: 560px) { #ldTop { top: 2vh; right: auto; left: max(4vw, calc(env(safe-area-inset-left) + 12px)); text-align: left; } #ldTop h1 { font-size: 52px; } #ldTop p { display: none; } #ldLow { bottom: 3vh; } }
-@media (prefers-reduced-motion: reduce) { #load canvas, #ldBoat { animation: none; } }
 
 /* what is inside a box aboard a ship you are raiding */
 .slots.lootgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 6px; } .lootgrid .slot { aspect-ratio: auto; min-height: 92px; padding: 6px 2px 4px; grid-template-rows: 1fr auto; } .lootgrid .slot em { font: 15px/1 var(--f); font-style: normal; color: #f4e4c0; text-align: center; overflow-wrap: anywhere; }
