@@ -42,16 +42,16 @@ function deckItems(g, foe) {
   const free = (x, z, r) => { const h = deckH(g, x, z); return h != null && deckH(g, x - r - .3, z) === h && deckH(g, x + r + .3, z) === h && deckH(g, x, z - r - .3) === h && deckH(g, x, z + r + .3) === h && it.every(o => Math.hypot(o.x - x, o.z - z) > o.r + r + .6) && Math.abs(z - wz) > 1.6 && !(Math.abs(z) < 1.4 && x > 0); };
   const place = (k, r, zr, xr, extra = {}) => { for (let n = 0; n < 160; n++) { const z = lerp(zr[0], zr[1], R()), x = (R() < .5 ? -1 : 1) * lerp(xr[0], xr[1], R()) * g.iw(z); if (free(x, z, r) && deckH(g, x, z) === 0) { it.push({ k, x, z, r, block: 1, ...extra }); return 1; } } return 0; };
   const ms = [...g.masts].sort((a, b) => a - b); let hz = ms.length > 1 ? (ms[0] + ms[1]) / 2 : ms[0] - 3.4; if (!(deckH(g, 0, hz) === 0)) hz = ms[0] - 3; if (!foe) { const LH = lowerH(g), run = LH * 1.15; hz -= g.t ? 0 : .1; g.hole = { z0: hz - run / 2, z1: hz + run / 2, LH }; it.push({ k: 'hatch', x: 0, z: hz, r: 1.7 }); }
-  place('chest', .6, [-L * .22, L * .18], [.2, .5]);
-  for (let i = 0; i < 2 + t; i++) place('barrel', .42, [-L * .3, L * .36], [.25, .7]);
-  for (let i = 0; i < 1 + (t >> 1); i++) place('crate', .55, [-L * .3, L * .36], [.25, .65]);
+  place('chest', .6, [-L * .22, L * .18], [.62, .72]); // against the rails, not loose in the middle of the deck
+  for (let i = 0; i < 2 + t; i++) place('barrel', .42, [-L * .3, L * .36], [.68, .82]);
+  for (let i = 0; i < 1 + (t >> 1); i++) place('crate', .55, [-L * .3, L * .36], [.62, .74]);
   for (let i = 0; i < 2; i++) place('rope', .45, [-L * .3, L * .36], [.3, .7], { flat: 1, block: 0 });
   if (t >= 2) place('capstan', .55, [-L * .1, L * .1], [0, .05]);
   { const c = it.find(o => o.k === 'capstan'); if (c) for (const m of g.masts) if (Math.abs(c.z - m) < 2.5 && Math.abs(c.x) < 1.2) { const z = m + Math.sign(c.z - m || 1) * 2.5; if (deckH(g, c.x, z) === 0 && it.every(o => o === c || Math.hypot(o.x - c.x, o.z - z) > (o.r || .5) + .55 + .6)) c.z = z; } } // room to walk between the capstan and the mast
   // the ship's boats, stowed on skids amidships between the fore and main masts: one on a brigantine, two side by side on the great ships
   if (t >= 2) { const bl = t >= 5 ? 5.6 : t >= 3 ? 4.8 : 4, bw = t >= 5 ? 1.75 : 1.55, xs = t >= 5 ? [-1.25, 1.25] : [0], ms2 = [...g.masts].sort((a, b) => b - a), zc0 = ms2.length > 1 ? (ms2[0] + ms2[1]) / 2 : L * .2;
     let done = 0; for (const xo of t >= 5 ? [0] : [0, -1.3, 1.3]) for (const dz of done ? [] : [0, -1.5, 1.5, -3, 3, -4.5, 4.5, 6]) { const zc = zc0 + dz, ok = xs.every(x0 => { const x = x0 + xo; return [-bl / 2, 0, bl / 2].every(u => { const z = zc + u; return deckH(g, x, z) === 0 && deckH(g, x + bw, z) === 0 && deckH(g, x - bw, z) === 0 && it.every(o => Math.hypot(o.x - x, o.z - z) > (o.r || .5) + 1) && (!g.hole || z < g.hole.z0 - 1.2 || z > g.hole.z1 + 1.2) && Math.abs(z - wz) > 2; }); });
-      if (!ok || done) continue; done = 1; for (const x0 of xs) { const x = x0 + xo; it.push({ k: 'boat', x, z: zc, r: .95, block: 1, bl, bw }); for (const u of [-.3, .3]) it.push({ k: 'boatb', x, z: zc + u * bl, r: .9, block: 1, flat: 1 }); } } }
+      if (!ok || done) continue; done = 1; for (const x0 of xs) { const x = x0 + xo; it.push({ k: 'boat', x, z: zc, r: .95, block: 1, bl, bw }); for (let u = -.42; u <= .43; u += .14) it.push({ k: 'boatb', x, z: zc + u * bl, r: bw / 2 + .12, block: 1, flat: 1 }); } } } // the boat sits on the roof of a low deckhouse, so the house's length is walled off
   // the great ships' open waist: the middle of the main deck between the fore and main masts left open, so you look straight down into the gun deck, with gangways along both sides
   g.waist = null; if (!foe && t >= 5) { const ms2 = [...g.masts].sort((a, b) => a - b), mz = ms2[ms2.length - 2], fz2 = ms2[ms2.length - 1], cap = it.filter(o => o.k === 'capstan' && o.z > mz && o.z < fz2).reduce((m, o) => Math.max(m, o.z + o.r + .9), -1e9);
     const z0 = Math.max(mz + 1.8, cap), z1 = Math.min(fz2 - 2, g.fz - 2); let wx = 3.2; for (let z = z0; z <= z1; z += .5) wx = Math.min(wx, g.iw(z) - 2.6);
@@ -66,17 +66,24 @@ function deckItems(g, foe) {
 // Each ship has her own mix, laid out by her own seed; nothing goes where you have put something, in a gunner's way, or across the paths to the wheel, the stairs and the gangway
 const PROPS = [['kegs', 'crates', 'chest', 'butt', 'crates', 'kegs'], ['coop', 'chest', 'kegs'], ['shot', 'buckets', 'crates'], ['shot', 'tubs'], ['lantern', 'shot', 'buckets'], ['kegs', 'shot', 'chest'], ['lantern', 'drum', 'shot']];
 function deckProps(g, items, d) {
-  const { L, t } = g, R = rng(t * 53 + 3), mine = ((typeof save !== 'undefined' && save.put?.[d.id]) || []).filter(o => !o.lv), kinds = PROPS.slice(0, t + 1).flat(), want = 6 + t * 5, out = [], W = g.waist, ho = g.hole;
+  const { L, t } = g, mine = ((typeof save !== 'undefined' && save.put?.[d.id]) || []).filter(o => !o.lv), want = 6 + t * 5, out = [], W = g.waist, ho = g.hole;
   const free = (x, z, r) => { const h = deckH(g, x, z); if (h == null || [[r, 0], [-r, 0], [0, r], [0, -r]].some(([a, b]) => deckH(g, x + a, z + b) !== h)) return false; if (Math.abs(z - (g.wz ?? -1e9)) < 2 || (ho && Math.abs(x) < 2.2 && z > ho.z0 - 1.8 && z < ho.z1 + 1.8) || (W && Math.abs(x) < W.wx + 1 + r && z > W.z0 - 1 && z < W.z1 + 1) || (x > 0 && Math.abs(z) < 2) || behindWall(g, x, z)) return false;
     if (g.t && Math.abs(z - g.qz) < 2 && Math.abs(x) < 2) return false; if (g.t >= 2 && Math.abs(z - g.fz) < 2 && Math.abs(x) < 2) return false; // the stairs up to the raised decks stay clear
     return [...items, ...out].every(o => Math.hypot(o.x - x, o.z - z) > (o.k === 'gun' ? (t < 2 ? .95 : 1.35) : o.k === 'mast' ? 1.1 : o.r || .5) + r + (t < 2 ? .25 : .45)) && mine.every(o => Math.hypot(o.x - x, o.z - z) > r + 2.1); }; // and room left round anything of yours to walk up to it
+  // stores set out with a reason, the same on both sides: shot racks between the guns, fire buckets and kegs in racks along the rails in the waist, benches and sea chests aft, the hen coop and tubs forward, cargo lashed by the hatch and at the masts' feet
+  const has = PROPS.slice(0, t + 1).flat(), ok = v => has.includes(v) || ['stack', 'kegrack', 'bench'].includes(v) && t >= 1, run = (list, n) => { const l = list.filter(ok); return l.length ? l[n % l.length] : null; };
+  const zone = z => g.t && z < g.qz ? 'aft' : z > Math.min(g.fz ?? 1e9, L * .3) - .5 ? 'fore' : 'waist', KIND = { rowaft: ['chest', 'kegs'], rowwaist: ['shot', 'stack', 'kegrack', 'shot'], rowfore: ['coop', 'tubs', 'buckets'], aft: ['bench', 'chest', 'bench', 'kegrack'], waist: ['kegrack', 'buckets', 'kegrack', 'butt'], fore: ['coop', 'tubs', 'kegs', 'lantern'], gun: ['shot', 'buckets'], mast: ['stack', 'kegs'], hatch: ['stack', 'crates'] }, n = {};
   const spots = [];
-  for (const s of [-1, 1]) { const gz = items.filter(o => o.k === 'gun' && o.side === s).map(o => o.z).sort((a, b) => a - b); for (let i = 0; i + 1 < gz.length; i++) if (gz[i + 1] - gz[i] > 2.6) spots.push([s, (gz[i] + gz[i + 1]) / 2, 1]);
-    for (let z = -L / 2 + 2; z < L / 2 - 2.2; z += 1.6) spots.push([s, z, 0]); }
-  for (const m of g.masts) for (const s of [-1, 1]) spots.push([s, m - (t < 2 ? 1.3 : 1.7), 2], [s, m + (t < 2 ? 1.2 : 1.7), 2]);
-  if (t >= 2) for (let z = -L / 2 + 2.5; z < L / 2 - 2.5; z += 2.3) for (const s of [-1, 1]) spots.push([s, z + (R() - .5) * .8, 3]); // on the big decks, stores stacked in two lines inboard of the guns, with walkways either side
-  spots.sort((a, b) => (b[2] === 3 ? 1.5 : b[2]) - (a[2] === 3 ? 1.5 : a[2]) || R() - .5); let last = '';
-  for (const [s, z, k] of spots) { if (out.length >= want) break; const r = .5, x = k === 2 ? s * Math.min(1.9, Math.max(1.35, g.iw(z) * .45)) : k === 3 ? s * g.iw(z) * (.42 + R() * .1) : s * (g.iw(z) - .62); if (!free(x, z, r)) continue; let v = kinds[R() * kinds.length | 0]; if (v === last) v = kinds[(kinds.indexOf(v) + 1) % kinds.length]; last = v; out.push({ k: 'prop', v, side: s, x, z, r: v === 'lantern' ? .3 : r, block: 1 }); }
+  { const gz = items.filter(o => o.k === 'gun' && o.side < 0).map(o => o.z).sort((a, b) => a - b); for (let i = 0; i + 1 < gz.length; i++) if (gz[i + 1] - gz[i] > 2.6) spots.push([(gz[i] + gz[i + 1]) / 2, 'gun', 5]); }
+  if (ho && t >= 2) spots.push([(ho.z0 + ho.z1) / 2, 'hatch', 4]);
+  for (const m of g.masts) spots.push([m - (t < 2 ? 1.3 : 1.7), 'mast', 3], [m + (t < 2 ? 1.2 : 1.7), 'mast', 3]);
+  for (let z = -L / 2 + 2; z < L / 2 - 2.2; z += 1.6) spots.push([z, 'rail', 1]);
+  if (t >= 2) for (let z = -L / 2 + 2.5; z < L / 2 - 2.5; z += 2.3) spots.push([z, 'row', 2]); // on the big decks a tidy row each side inboard of the guns, with a walkway either side
+  spots.sort((a, b) => b[2] - a[2] || a[0] - b[0]);
+  for (const [z, k] of spots) { if (out.length >= want) break; const zk = k === 'rail' ? zone(z) : k === 'row' ? 'row' + zone(z) : k, v = run(KIND[zk], n[zk] || 0); if (!v) continue; const r = v === 'lantern' ? .3 : .5;
+    const xOf = s => k === 'mast' ? s * Math.min(1.9, Math.max(1.35, g.iw(z) * .45)) : k === 'hatch' ? s * Math.min(2.75, g.iw(z) - .8) : k === 'row' ? s * Math.max(g.iw(z) * .48, g.iw(z) - 3) : s * (g.iw(z) - (v === 'bench' ? .5 : .62));
+    if (![-1, 1].every(s => free(xOf(s), z, r))) continue; n[zk] = (n[zk] || 0) + 1; // both sides, or neither
+    for (const s of [-1, 1]) out.push({ k: 'prop', v, side: s, x: xOf(s), z, r, block: 1 }); }
   items.push(...out); return out;
 }
 /* ---------- painting the ship ---------- */
@@ -219,8 +226,28 @@ function texture(p, g, shadows) {
 }
 function shadowsOf(g, items) {
   const S = []; for (const o of items) { const h = g.lv(o.z); if (o.k === 'mast') S.push({ h, x0: o.x + .3, z0: o.z, x1: o.x + 5.5, z1: o.z + 3.6, r: .22 });
-    else if (o.k === 'hatch' || o.k === 'rope' || o.k === 'boatb') continue; else if (o.k === 'boat') S.push({ h, x0: o.x + .7, z0: o.z - o.bl / 2 + .5, x1: o.x + 1.1, z1: o.z + o.bl / 2, r: o.bw * .55 }); else S.push({ h, x0: o.x + .25, z0: o.z + .15, x1: o.x + o.r * .9, z1: o.z + o.r * .6, r: o.r * .95 }); }
+  } // everything else has a shadow of its own, drawn under it as the frame is drawn (shadowOf)
   return S;
+}
+// a thing's shadow: a dark patch where it stands, and a lighter one cast the way the masts' shadows fall, to starboard and forward, longer the taller it is
+const SUN = [.62, .38], SHADOWS = new Map(); // metres of shadow across and forward for each metre of height
+const FOOT = { kegs: [.55, .5, 1.35], crates: [.5, .45, 1.25], chest: [.58, .36, .7], butt: [.45, .45, 1.5], shot: [.62, .3, .7], coop: [.64, .4, .85], buckets: [.66, .2, 1], tubs: [.58, .36, .5], lantern: [.16, .16, 2], drum: [.38, .38, .8], stack: [.72, .52, 1.45], kegrack: [.45, .85, .8], bench: [.28, .95, .55] };
+const BUILT_H = { barrel: .95, coffer: .75, bunk: 1.1, line: 1, butt: 1.2, rack: 1.4, locker: 1.3, furnace: 1.2, stove: 1.1, loom: 1.3, still: 1.3 };
+function footOf(o) {
+  if (o.flat || ['mast', 'hatch', 'rope', 'boatb', 'stairs', 'lamp', 'gold'].includes(o.k)) return null;
+  if (o.k === 'prop') return FOOT[o.v] || [.5, .4, .9]; if (o.k === 'boat') return [o.bw / 2 + .3, o.bl / 2 + .3, 2.1];
+  if (o.k === 'built') { const r = (typeof BUILD === 'function' && BUILD(o.b?.id)?.r) || o.r || .5; return [r * .8, r * .8, BUILT_H[o.b?.id] ?? .9]; }
+  return { chest: [.58, .38, .75], barrel: [.34, .34, .95], crate: [.5, .5, .9], capstan: [.45, .45, 1], wheel: [.42, .3, 1.3], gun: [.62, .34, .55], part: [(o.r || .5) * .8, (o.r || .5) * .7, .8] }[o.k] || [(o.r || .5) * .8, (o.r || .5) * .8, .8];
+}
+function shadowOf(o, low) {
+  const f = footOf(o); if (!f) return null; const [ax, az] = f, h = low ? 0 : f[2], key = ax + '/' + az + '/' + h; let s = SHADOWS.get(key); if (s) return s;
+  const sx = h * SUN[0], sz = h * SUN[1], u0 = Math.floor(-ax * PPM) - 2, u1 = Math.ceil((ax + sx) * PPM) + 2, v0 = Math.floor(-(az + sz) * PPM * DS) - 2, v1 = Math.ceil(az * PPM * DS) + 2, w = u1 - u0, hh = v1 - v0;
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = hh; const c = cv.getContext('2d'), im = c.createImageData(w, hh), d = im.data, R = Math.min(ax, az) * .55;
+  const inside = (x, z, k) => { const qx = Math.abs(x) - (ax * k - R), qz = Math.abs(z) - (az * k - R); return Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) < R; }; // a rounded box
+  for (let j = 0; j < hh; j++) for (let i = 0; i < w; i++) { const x = (i + u0 + .5) / PPM, z = -(j + v0 + .5) / (PPM * DS); let a = 0;
+    if (inside(x, z, 1.08)) a = low ? .28 : .38; else if (h) for (let t = .1; t <= 1; t += .1) if (inside(x - sx * t, z - sz * t, .92)) { a = t < .55 ? .3 : .2; break; }
+    if (a) { const k = (j * w + i) * 4; d[k] = 14; d[k + 1] = 10; d[k + 2] = 28; d[k + 3] = a * 255; } }
+  c.putImageData(im, 0, 0); s = { cv, ox: -u0, oy: -v0 }; SHADOWS.set(key, s); return s;
 }
 // one ship as two layers: the waist and bow, then the raised stern drawn over whoever stands in front of it
 function deckPix(g, items) {
@@ -269,7 +296,7 @@ function itemPix(k, g, o, st = 0) {
     box(p, '#6a4a30', 0, 0, a - .08, 1.88, .16, .16, 1); p.bone('#8a5a34', [-.9, .95, a], [.9, .95, a], .07); return p.done(); }
   if (k === 'barrel') { const p = P(16, 22, 16); p.bone('#9a6a3c', [0, 0, 0], [0, .9, 0], .33, .3); for (const y of [.18, .72]) p.bone('#4a3024', [0, y, 0], [0, y + .07, 0], .345); p.ball('#b8844c', 0, .92, 0, .3, .3 * DS, .85); return p.done(); }
   if (k === 'crate') { const p = P(22, 22, 16); box(p, '#b08a58', 0, 0, 0, .95, .85, .95, 1); box(p, '#8a6a40', 0, .85, 0, .95, .04, .14, 1); box(p, '#8a6a40', 0, .85, 0, .14, .04, .95, 1); return p.done(); }
-  if (k === 'prop') { const p = P(34, 46, 32), s = o.side || 1, v = o.v, X = x => -s * x; // X turns each prop to face inboard
+  if (k === 'prop') { const p = ['stack', 'kegrack', 'bench'].includes(o.v) ? P(40, 50, 34) : P(34, 46, 32), s = o.side || 1, v = o.v, X = x => -s * x; // X turns each prop to face inboard
     if (v === 'kegs') for (const [x, y, z] of [[-.3, 0, .22], [.3, 0, .22], [0, 0, -.3], [0, .7, .05]]) { p.bone('#8a5a34', [x, y, z], [x, y + .66, z], .29, .27); for (const q of [.1, .5]) p.bone('#5a5a6a', [x, y + q, z], [x, y + q + .07, z], .3); p.ball('#9a6a40', x, y + .67, z, .25, .25 * DS, .85); }
     if (v === 'crates') { box(p, '#a8784a', X(.05), 0, .1, .9, .7, .8, 1); box(p, '#b88a58', X(-.05), .7, .05, .7, .55, .6, 1); for (const y of [.25, .95]) box(p, '#c8b088', 0, y, .1, .95, .06, .85, 1); box(p, '#8a5a34', X(.05), .3, -.31, .7, .08, .02, 1); }
     if (v === 'chest') { box(p, '#6a3a22', 0, 0, 0, 1.1, .5, .62, 1); box(p, '#7a4428', 0, .5, 0, 1.1, .16, .62, 1); for (const x of [-.36, .36]) box(p, '#3a3a44', x, 0, 0, .1, .68, .66, 1); box(p, '#d8a838', 0, .3, -.32, .14, .14, .02, 1); }
@@ -279,23 +306,32 @@ function itemPix(k, g, o, st = 0) {
     if (v === 'buckets') { box(p, '#6a4428', 0, .9, 0, 1.3, .08, .12, 1); for (const x of [-.45, -.15, .15, .45]) { p.bone('#8a3a2a', [x, .3, 0], [x, .75, 0], .13, .15); p.bone('#5a3a2a', [x, .75, 0], [x, .9, 0], .02); p.ball('#e8d8a0', x, .57, -.14, .05, .04, .9); } for (const x of [-.6, .6]) p.bone('#5a3a22', [x, 0, 0], [x, .95, 0], .04); }
     if (v === 'tubs') for (const [x, z] of [[-.25, .1], [.3, -.05]]) { p.bone('#8a6040', [x, 0, z], [x, .45, z], .3, .34); p.bone('#5a5a6a', [x, .3, z], [x, .36, z], .35); p.ball('#7fb8d8', x, .44, z, .28, .28 * DS, .8); }
     if (v === 'lantern') { p.bone('#4a3020', [0, 0, 0], [0, 1.6, 0], .06); box(p, '#3a3a44', 0, 1.55, 0, .3, .05, .3, 1); box(p, '#ffd27a', 0, 1.6, 0, .24, .3, .24, 1); box(p, '#3a3a44', 0, 1.9, 0, .32, .06, .32, 1); p.ball('#3a3a44', 0, 2, 0, .1); }
+    if (v === 'stack') { box(p, '#a8784a', X(.3), 0, -.18, .62, .62, .6, 1); box(p, '#9a6c40', X(-.32), 0, -.16, .6, .58, .62, 1); box(p, '#b88a58', X(0), .6, -.18, .7, .5, .56, 1); box(p, '#8a6a40', X(.3), 0, .3, .56, .44, .3, 1); // lashed cargo: crates two high, a bale behind, ropes over the top
+      for (const z of [-.3, .02]) p.bone('#d8c090', [X(-.66), .05, z], [X(-.36), 1.12, z], .025), p.bone('#d8c090', [X(-.36), 1.12, z], [X(.36), 1.12, z], .025), p.bone('#d8c090', [X(.36), 1.12, z], [X(.64), .05, z], .025); for (const x of [-.4, .4]) p.ball('#5a3a26', X(x * 1.6), .04, -.18, .06); }
+    if (v === 'kegrack') { for (const x of [-.32, .32]) box(p, '#5a3a26', X(x), 0, 0, .1, .22, 1.7, 1); for (const z of [-.56, 0, .56]) { p.bone('#8a5a34', [X(-.26), .4, z], [X(.26), .4, z], .24, .24); for (const q of [-.14, .14]) p.bone('#5a5a6a', [X(q), .4, z], [X(q + .05), .4, z], .25); p.ball('#a87444', X(-.27), .4, z, .2, .2, .8); } } // kegs on their sides in a timber rack
+    if (v === 'bench') { for (const z of [-.75, 0, .75]) box(p, '#5a3a26', X(.05), 0, z, .1, .42, .1, 1); box(p, '#a8784a', X(.05), .42, 0, .42, .07, 1.85, 1); box(p, '#8a6040', X(.25), .49, 0, .08, .36, 1.85, 1); } // a bench along the rail
     if (v === 'drum') { p.bone('#c8303a', [0, .1, 0], [0, .6, 0], .3); for (const y of [.12, .58]) p.bone('#f0e0b0', [0, y, 0], [0, y + .05, 0], .31); for (const x of [-.15, .15]) p.bone('#7a4e30', [x, .62, 0], [x * 2.2, .8, -.2], .03); box(p, '#5a3a22', 0, 0, 0, .7, .1, .7, 1); }
     return p.done(); }
   if (k === 'boatb') return P(2, 2, 1).done(); // the boat's ends: nothing to draw, only room it takes
-  if (k === 'boat') { // a pulling boat on two skids, built from flat planes so it reads cleanly: white sides over the ship's colour, a brown gunwale, a dark inside with thwarts and oars
-    const { bl, bw } = o, w = Math.ceil(bw * PPM + 14), oy = Math.ceil((bl / 2 * DS + 1.1 * DC) * PPM + 6), p = P(w, Math.ceil(oy + bl / 2 * DS * PPM + 8), oy), N = 16, hb = bw / 2;
-    const half = u => hb * (u > 0 ? Math.pow(Math.max(0, 1 - u * u), .6) : .6 + .4 * Math.pow(Math.max(0, 1 - u * u), .45)), U = i => i / N * 1.96 - .98, zz = u => u * bl / 2;
-    const both = (c, A, B, C, D, l) => { p.quad(c, A, B, C, D, l); p.quad(c, D, C, B, A, l); };
-    for (const s of [-1, 1]) { p.slab('#4a3020', 0, 0, s * bl * .26, bw + .6, .3, .32); p.slab('#2e1e14', 0, .3, s * bl * .26, bw + .2, .05, .36); }
+  if (k === 'boat') { // a low deckhouse amidships, planked, with a door aft and a window each side, and the ship's boat on chocks on its roof: white sides over the ship's colour, a brown gunwale, thwarts and oars inside
+    const { bl, bw } = o, Y = 1.05, w = Math.ceil(bw * PPM + 24), oy = Math.ceil((bl / 2 * DS + (Y + 1.1) * DC) * PPM + 8), p = P(w, Math.ceil(oy + (bl / 2 + .4) * DS * PPM + 10), oy), N = 16, hb = bw / 2, hw = hb + .3, hl = bl / 2 + .25;
+    box(p, '#8a6040', 0, 0, 0, hw * 2, Y - .08, hl * 2, 1); for (let y = .2; y < Y - .1; y += .22) { p.fix = 200; p.quad('#6e4a30', [-hw - .002, y, -hl], [-hw - .002, y, hl], [-hw - .002, y + .03, hl], [-hw - .002, y + .03, -hl], .5); p.quad('#6e4a30', [-hw, y, -hl - .002], [hw, y, -hl - .002], [hw, y + .03, -hl - .002], [-hw, y + .03, -hl - .002], .7); } p.fix = 0; // the planking
+    box(p, '#5a3a26', 0, Y - .1, 0, hw * 2 + .22, .12, hl * 2 + .22, 1); for (const s2 of [-1, 1]) box(p, '#3a2a20', s2 * (hw - .12), 0, 0, .14, Y, hl * 2 + .04, 1); // the roof's edge, and corner posts
+    box(p, '#4a3020', 0, 0, -hl - .02, .62, .82, .04, 1); box(p, '#d8a838', .2, .42, -hl - .05, .06, .06, .02, 1); // the door, aft
+    for (const s2 of [-1, 1]) { box(p, '#2a3448', s2 * (hw + .01), .5, 0, .03, .3, .5, 1); box(p, '#c8963a', s2 * (hw + .02), .48, 0, .03, .04, .58, 1); }
+    const half = u => hb * (u > 0 ? Math.pow(Math.max(0, 1 - u * u), .6) : .6 + .4 * Math.pow(Math.max(0, 1 - u * u), .45)), U = i => i / N * 1.96 - .98, zz = u => u * bl / 2, B = Y + .14;
+    const both = (c, A, B2, C, D2, l) => { p.quad(c, A, B2, C, D2, l); p.quad(c, D2, C, B2, A, l); };
+    for (const s of [-1, 1]) { p.slab('#4a3020', 0, Y, s * bl * .26, bw + .2, .16, .28); }
     for (let i = 0; i < N; i++) { const a = U(i), b = U(i + 1), za = zz(a), zb = zz(b), ha = half(a), hb2 = half(b);
-      for (const s of [-1, 1]) { p.fix = 196; both(g.d.band || '#a8342a', [s * ha * .7, .38, za], [s * hb2 * .7, .38, zb], [s * hb2 * .92, .62, zb], [s * ha * .92, .62, za], s < 0 ? .45 : .3);
-        p.fix = 197; both('#ece6d6', [s * ha * .92, .62, za], [s * hb2 * .92, .62, zb], [s * hb2, .92, zb], [s * ha, .92, za], s < 0 ? .75 : .5);
-        p.fix = 198; both('#8a5a36', [s * ha, .92, za], [s * hb2, .92, zb], [s * (hb2 - .11), .93, zb], [s * (ha - .11), .93, za], .9);
-        p.fix = 254; both('#3e2c20', [0, .6, za], [0, .6, zb], [s * (hb2 - .12), .6, zb], [s * (ha - .12), .6, za], .3); } }
-    p.fix = 197; both('#ece6d6', [-half(-.98), .62, zz(-.98)], [half(-.98), .62, zz(-.98)], [half(-.98), .92, zz(-.98)], [-half(-.98), .92, zz(-.98)], .55); p.fix = 0;
-    p.bone('#8a5a36', [0, .92, bl / 2 - .1], [0, 1.12, bl / 2 + .05], .06);
-    for (const u of [-.55, -.15, .25, .6]) p.slab('#b08458', 0, .66, zz(u), half(u) * 2 - .26, .07, .22);
-    for (const s of [-1, 1]) p.bone('#e0bc84', [s * .28, .76, -bl * .34], [s * .24, .76, bl * .3], .04); p.ball('#c8b088', .12, .72, -bl * .33, .2, .12, .7);
+      for (const s of [-1, 1]) { p.fix = 196; both(g.d.band || '#a8342a', [s * ha * .7, B, za], [s * hb2 * .7, B, zb], [s * hb2 * .92, B + .24, zb], [s * ha * .92, B + .24, za], s < 0 ? .45 : .3);
+        p.fix = 197; both('#ece6d6', [s * ha * .92, B + .24, za], [s * hb2 * .92, B + .24, zb], [s * hb2, B + .54, zb], [s * ha, B + .54, za], s < 0 ? .75 : .5);
+        p.fix = 198; both('#8a5a36', [s * ha, B + .54, za], [s * hb2, B + .54, zb], [s * (hb2 - .11), B + .55, zb], [s * (ha - .11), B + .55, za], .9);
+        p.fix = 199; both('#9a7048', [0, B + .2, za], [0, B + .2, zb], [s * (hb2 - .12), B + .2, zb], [s * (ha - .12), B + .2, za], .62); } } // the boat's inside, light planking you can see into
+    p.fix = 197; both('#ece6d6', [-half(-.98), B + .24, zz(-.98)], [half(-.98), B + .24, zz(-.98)], [half(-.98), B + .54, zz(-.98)], [-half(-.98), B + .54, zz(-.98)], .55); p.fix = 0;
+    p.bone('#8a5a36', [0, B + .54, bl / 2 - .1], [0, B + .74, bl / 2 + .05], .06);
+    for (const u of [-.55, -.15, .25, .6]) p.slab('#c89a68', 0, B + .26, zz(u), half(u) * 2 - .26, .07, .22);
+    for (const s of [-1, 1]) p.bone('#e0bc84', [s * .28, B + .38, -bl * .34], [s * .24, B + .38, bl * .3], .04); p.ball('#c8b088', .12, B + .34, -bl * .33, .2, .12, .7);
+    for (const s of [-1, 1]) p.bone('#c8b088', [s * (hw + .02), Y + .02, -bl * .2], [s * half(-.2) * .9, B + .5, -bl * .2], .025), p.bone('#c8b088', [s * (hw + .02), Y + .02, bl * .22], [s * half(.22) * .9, B + .5, bl * .22], .025); // lashings down to the roof
     return p.done(); }
   if (k === 'rope') { const p = P(16, 12, 7); p.ball('#c8b088', 0, .06, 0, .42, .42 * DS, .7); p.ball('#8a7450', 0, .1, 0, .16, .16 * DS, .5); return p.done(); }
   if (k === 'capstan') { const p = P(24, 24, 16); p.bone('#7a5238', [0, 0, 0], [0, .95, 0], .36, .3); p.ball('#8a5a34', 0, .95, 0, .4, .4 * DS, .8); for (let i = 0; i < 4; i++) { const t = i * .785; p.bone('#a8703c', [0, .8, 0], [Math.cos(t) * .95, .8, Math.sin(t) * .95], .05); p.bone('#a8703c', [0, .8, 0], [-Math.cos(t) * .95, .8, -Math.sin(t) * .95], .05); } return p.done(); }
