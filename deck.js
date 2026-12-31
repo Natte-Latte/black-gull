@@ -109,13 +109,15 @@ function drawQrail(p, g) { // the white balusters along the front of the quarter
   for (const s of [-1, 1]) p.bone('#6a4430', [s * 1.05, qh + .85, qz - .06], [s * (w - .05), qh + .85, qz - .06], .08);
 }
 // planks, seams and the shadows that the rails, masts and guns throw on the deck
+// which pixels are deck planks, so rain lies on them and not on the hull, rails or cabin fronts
+function deckMask(p) { const m = new Uint8Array(p.w * p.h); for (let k = 0; k < m.length; k++) { const t = p.tg[k]; if (t >= 1 && t <= 3 && p.c[k]) m[k] = 1; } return m; }
 function texture(p, g, shadows) {
   const { w, h, c, tg, ox, oy } = p, lv = [0, 0, g.qh, g.fh];
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = y * w + x, t = tg[k]; if (!t || !c[k]) continue;
     if (t === 4) { c[k] = shade(c[k], (y & 1) ? .96 : 1); continue; }
     const hm = lv[t] || 0, xm = (x + .5 - ox) / PPM, zm = ((oy - y - .5) / PPM - hm * DC) / DS, pw = .3, j = Math.floor(xm / pw), off = hash(j + 99) * 5, fr = ((xm / pw) % 1 + 1) % 1;
-    let f = 1 + (hash(j * 7 + 3) - .5) * .12;
-    if (Math.floor((xm - 1 / PPM) / pw) !== j) f *= .7; else if (Math.floor((zm + off) / 5) !== Math.floor((zm + off + 1 / (PPM * DS)) / 5)) f *= .74; else if (((zm + off) % 5 + 5) % 5 < .18 && fr > .3 && fr < .5) f *= .82;
+    let f = 1 + (hash(j * 7 + 3) - .5) * .24 + (hash(j * 13 + Math.floor((zm + off) / 5) * 7) - .5) * .1;
+    if (Math.floor((xm - 1 / PPM) / pw) !== j) f *= .56; else if (Math.floor((xm - 2 / PPM) / pw) !== j) f *= 1.14; else if (Math.floor((zm + off) / 5) !== Math.floor((zm + off + 1 / (PPM * DS)) / 5)) f *= .74; else if (((zm + off) % 5 + 5) % 5 < .18 && fr > .3 && fr < .5) f *= .82;
     if (g.fine) { const e = (zm + off) % 5, en = e < 0 ? e + 5 : e; if ((en < .32 || en > 4.68) && (fr > .15 && fr < .4 || fr > .66 && fr < .9) && Math.abs(en < 1 ? en - .22 : en - 4.78) < .07) f *= .62; const gr = hash(j * 131 + Math.floor((zm + off) * 2.3)); if (gr > .8) f *= .92; else if (gr < .1) f *= 1.06; f *= .93 + .1 * Math.cos(clamp(xm / Math.max(1, g.iw(zm)), -1, 1) * 1.5); }
     if (xm < -g.iw(zm) + .7) f *= .72 + .28 * clamp((xm + g.iw(zm)) / .7, 0, 1); // the port rail's shadow
     for (const s of shadows) { if (s.h !== hm) continue; const dx = s.x1 - s.x0, dz = s.z1 - s.z0, L2 = dx * dx + dz * dz || 1e-6, q = clamp(((xm - s.x0) * dx + (zm - s.z0) * dz) / L2, 0, 1), ex = xm - s.x0 - dx * q, ez = zm - s.z0 - dz * q; if (ex * ex + ez * ez < s.r * s.r) { f *= .72; break; } }
@@ -131,8 +133,8 @@ function shadowsOf(g, items) {
 function deckPix(g, items) {
   g.fine = 1; g.ports = items.filter(o => o.k === 'gun' && o.side < 0).map(o => o.z);
   const { L, B } = g, W = Math.ceil(B * PPM * 1.14 + 60), oy = Math.ceil(10 + ((g.fh + 3.4) * DC + .72 * L * DS) * PPM), H = Math.ceil(oy + (g.dh * DC + L / 2 * DS) * PPM + 16), sh = shadowsOf(g, items);
-  const base = new Pix(W, H, PPM, W / 2, oy, DP); drawHull(base, g, g.t ? g.qz : -L / 2, L / 2); drawStairs(base, g); texture(base, g, sh);
-  const out = { base: base.done(), W, H, ox: W / 2, oy }; if (g.t) { const aft = new Pix(W, H, PPM, W / 2, oy, DP); drawHull(aft, g, -L / 2, g.qz); drawQrail(aft, g); texture(aft, g, sh); out.aft = aft.done(); }
+  const base = new Pix(W, H, PPM, W / 2, oy, DP); drawHull(base, g, g.t ? g.qz : -L / 2, L / 2); drawStairs(base, g); texture(base, g, sh); const wmB = deckMask(base);
+  const out = { base: base.done(), W, H, ox: W / 2, oy }; out.base.wm = wmB; if (g.t) { const aft = new Pix(W, H, PPM, W / 2, oy, DP); drawHull(aft, g, -L / 2, g.qz); drawQrail(aft, g); texture(aft, g, sh); const wmA = deckMask(aft); out.aft = aft.done(); out.aft.wm = wmA; }
   return out;
 }
 /* ---------- the things on deck, each its own little sprite so you can walk behind them ---------- */
