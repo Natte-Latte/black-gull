@@ -31,7 +31,16 @@ class Pix {
 }
 
 function wetPix(o) { const { w, h } = o, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), src = o.cv.getContext('2d').getImageData(0, 0, w, h), d = src.data, out = g.createImageData(w, h), e = out.data, L = k => d[k] * .3 + d[k + 1] * .59 + d[k + 2] * .11;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = (y * w + x) * 4; if (!d[k + 3]) continue; let r = d[k] * .66, gg = d[k + 1] * .6, b = d[k + 2] * .62; const up = y < h - 1 && d[k + w * 4 + 3] ? L(k) - L(k + w * 4) : 0, plank = !o.wm || o.wm[y * w + x], pud = plank && typeof NZ !== 'undefined' ? NZ[((x * .5) & 255) + (((y * .35) + 40) & 255) * 256] / 255 : 0, gl = !plank || d[k + 3] < 250 ? 0 : up > 10 ? .34 : pud > .7 ? .26 : pud > .66 ? .12 : 0; if (gl) { r += (190 - r) * gl; gg += (206 - gg) * gl; b += (228 - b) * gl; } e[k] = r; e[k + 1] = gg; e[k + 2] = b; e[k + 3] = d[k + 3]; }
+  // where water lies: a smooth field drawn long along the planks, with ragged edges, only on the deck planks
+  const nb = (x, y) => { if (typeof NZ === 'undefined') return 0; const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, q = (a, b) => NZ[(a & 255) + (b & 255) * 256]; return ((q(i, j) * (1 - u) + q(i + 1, j) * u) * (1 - v) + (q(i, j + 1) * (1 - u) + q(i + 1, j + 1) * u) * v) / 255; };
+  const P = new Float32Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = y * w + x; if (o.wm && !o.wm[k]) continue; P[k] = nb(x * .34, y * .12 + 40) * .8 + nb(x * .9 + 9, y * .45) * .2; }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const q = y * w + x, k = q * 4; if (!d[k + 3]) continue;
+    // all wet wood goes darker and a touch richer brown
+    let r = d[k] * .7, gg = d[k + 1] * .6, b = d[k + 2] * .54; const p = d[k + 3] < 250 ? 0 : P[q], wet = Math.min(1, Math.max(0, (p - .63) / .05));
+    if (wet > 0) { const f = 1 - .32 * wet; r *= f; gg *= f * .97; b *= f * .95; r += (70 - r) * .12 * wet; gg += (88 - gg) * .12 * wet; b += (112 - b) * .16 * wet; // the puddle: deeper wet wood seen through still water
+      const up2 = y > 1 ? q - w - w : q, edge = wet > .25 && (!o.wm || o.wm[up2]) && P[up2] < .6425 && ((x * 7 + y * 3) % 5); if (edge) { r += (190 - r) * .34; gg += (204 - gg) * .34; b += (222 - b) * .34; } } // a thin line of sky along its far edge
+    else if (y < h - 1 && d[k + w * 4 + 3] && L(k) - L(k + w * 4) > 12 && (!o.wm || o.wm[q])) { r += (180 - r) * .16; gg += (190 - gg) * .16; b += (205 - b) * .16; } // the lit edge of a plank catches a little sheen
+    e[k] = r; e[k + 1] = gg; e[k + 2] = b; e[k + 3] = d[k + 3]; }
   g.putImageData(out, 0, 0); return c; }
 
 /* ---------- ships, towns, ice and labels ---------- */
