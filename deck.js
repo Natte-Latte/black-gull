@@ -4,6 +4,8 @@
 const DP = .82, DS = Math.sin(DP), DC = Math.cos(DP), PPM = 10, CELL = 4;
 
 /* ---------- the shape of each ship's deck ---------- */
+// every ship's own deck: sloop golden pine, schooner pale pine, brigantine weathered grey, barque honey, frigate dark teak, galleon red cedar, man-o'-war holystoned white oak (main deck, quarterdeck, forecastle)
+const DECKS = [['#c89c64', '#d6ac72', '#cfa36a'], ['#d4b282', '#e0c092', '#d9b888'], ['#a89478', '#b8a588', '#b09c80'], ['#c8955a', '#d6a468', '#cf9c60'], ['#9a6c48', '#aa7c56', '#a2744e'], ['#a8684a', '#b87a58', '#b07050'], ['#c0ad88', '#ccb994', '#c6b38e']];
 function shipGeo(d, bk = 1.3) {
   const t = Math.max(0, d.base ? SHIPS.findIndex(q => q.id === d.base) : SHIPS.indexOf(d)), L = d.len, B = d.beam * bk, g = { d, t, L, B, up: d.up, dh: d.deck, bh: t < 2 ? .85 : 1.05 };
   g.qz = t ? -L / 2 + L * (t >= 4 ? .25 : .21) : -1e9; g.qh = t ? (t >= 4 ? 1.45 : 1.15) : 0; // the raised quarterdeck at the stern
@@ -12,6 +14,7 @@ function shipGeo(d, bk = 1.3) {
   g.lv = z => z < g.qz ? g.qh : z > g.fz ? g.fh : 0;
   g.masts = (d.masts === 1 ? [.06] : d.masts === 2 ? [.2, -.08] : [.26, .04, -.15]).map(f => f * L);
   g.mastH = Math.min(12, 7 + L * .07);
+  if (!g.deckC) g.deckC = DECKS[Math.min(t, DECKS.length - 1)];
   return g;
 }
 // how high you stand at a spot on deck, or null where you can't stand
@@ -43,7 +46,13 @@ function deckItems(g, foe) {
   for (let i = 0; i < 1 + (t >> 1); i++) place('crate', .55, [-L * .3, L * .36], [.25, .65]);
   for (let i = 0; i < 2; i++) place('rope', .45, [-L * .3, L * .36], [.3, .7], { flat: 1, block: 0 });
   if (t >= 2) place('capstan', .55, [-L * .1, L * .1], [0, .05]);
-  if (foe) return it; return it.filter(o => !['chest', 'barrel', 'crate', 'rope'].includes(o.k)); // the only barrels aboard are ones you placed, so every one opens
+  // the ship's boats, stowed on skids amidships between the fore and main masts: one on a brigantine, two side by side on the great ships
+  if (t >= 2) { const bl = t >= 5 ? 5.6 : t >= 3 ? 4.8 : 4, bw = t >= 5 ? 1.75 : 1.55, xs = t >= 5 ? [-1.25, 1.25] : [0], ms2 = [...g.masts].sort((a, b) => b - a), zc0 = ms2.length > 1 ? (ms2[0] + ms2[1]) / 2 : L * .2;
+    let done = 0; for (const xo of t >= 5 ? [0] : [0, -1.3, 1.3]) for (const dz of done ? [] : [0, -1.5, 1.5, -3, 3, -4.5, 4.5, 6]) { const zc = zc0 + dz, ok = xs.every(x0 => { const x = x0 + xo; return [-bl / 2, 0, bl / 2].every(u => { const z = zc + u; return deckH(g, x, z) === 0 && deckH(g, x + bw, z) === 0 && deckH(g, x - bw, z) === 0 && it.every(o => Math.hypot(o.x - x, o.z - z) > (o.r || .5) + 1) && (!g.hole || z < g.hole.z0 - 1.2 || z > g.hole.z1 + 1.2) && Math.abs(z - wz) > 2; }); });
+      if (!ok || done) continue; done = 1; for (const x0 of xs) { const x = x0 + xo; it.push({ k: 'boat', x, z: zc, r: .95, block: 1, bl, bw }); for (const u of [-.3, .3]) it.push({ k: 'boatb', x, z: zc + u * bl, r: .9, block: 1, flat: 1 }); } } }
+  if (foe) return it; const mine = (typeof save !== 'undefined' && save.put?.[d.id]) || []; // a boat never lands on anything you have already put on deck
+  if (mine.some(o => !o.lv && it.some(b => (b.k === 'boat' || b.k === 'boatb') && Math.hypot(b.x - o.x, b.z - o.z) < 2.2))) { for (let i = it.length; i--;) if (it[i].k === 'boat' || it[i].k === 'boatb') it.splice(i, 1); }
+  return it.filter(o => !['chest', 'barrel', 'crate', 'rope'].includes(o.k)); // the only barrels aboard are ones you placed, so every one opens
 }
 
 /* ---------- painting the ship ---------- */
@@ -109,6 +118,30 @@ function drawQrail(p, g) { // the white balusters along the front of the quarter
   for (const s of [-1, 1]) p.bone('#6a4430', [s * 1.05, qh + .85, qz - .06], [s * (w - .05), qh + .85, qz - .06], .08);
 }
 // planks, seams and the shadows that the rails, masts and guns throw on the deck
+// the working gear of a real deck, laid on the planks so nothing new stands in anyone's way: gratings over the hold, pin rails and coiled falls at every mast,
+// ringbolts beside the guns, a skylight over the great cabin and the ship's bell at the forecastle. The bigger the ship, the more of it, each laid out by her own seed
+function deckDress(p, g, items, zA, zB) {
+  const { L, t } = g, R = rng(t * 97 + 11), on = z => z > zA + .3 && z < zB - .3, ho = g.hole, wood = '#6a4428', dark = '#2a1a12';
+  const busy = (x, z, r) => items.some(o => Math.hypot(o.x - x, o.z - z) < (o.r || .5) + r) || (ho && Math.abs(x) < 1.8 && z > ho.z0 - 1.4 && z < ho.z1 + 1.4) || Math.abs(z - (g.wz ?? -1e9)) < 1.5;
+  p.tv = 0; p.fix = 0;
+  const grating = (z, w, l, y) => { p.slab(wood, 0, y, z - l / 2 + .07, w, .16, .14); p.slab(wood, 0, y, z + l / 2 - .07, w, .16, .14); p.slab(wood, -w / 2 + .07, y, z, .14, .16, l); p.slab(wood, w / 2 - .07, y, z, .14, .16, l);
+    p.quad(dark, [-w / 2 + .14, y + .1, z - l / 2 + .14], [w / 2 - .14, y + .1, z - l / 2 + .14], [w / 2 - .14, y + .1, z + l / 2 - .14], [-w / 2 + .14, y + .1, z + l / 2 - .14], .5);
+    for (let u = -w / 2 + .3; u < w / 2 - .2; u += .26) p.slab('#9a6c44', u, y + .1, z, .07, .05, l - .28); for (let v = -l / 2 + .3; v < l / 2 - .2; v += .26) p.slab('#8a5e3a', 0, y + .1, z + v, w - .28, .04, .06); };
+  // gratings down the middle, between the masts
+  if (t >= 1) { const n = t >= 5 ? 3 : t >= 3 ? 2 : 1, gw = t >= 4 ? 1.9 : 1.4, gl = t >= 4 ? 1.5 : 1.15; let made = 0; for (let k = 0; k < 60 && made < n; k++) { const z = lerp(-L * .2, L * .3, R()); if (!on(z) || g.lv(z) !== 0 || deckH(g, 0, z) !== 0 || busy(0, z, gl) || items.some(o => o.k === 'grate' && Math.abs(o.z - z) < gl + .6)) continue; grating(z, gw, gl, 0); items.push({ k: 'grate', x: 0, z, r: 0 }); (g.grates ||= []).some(q => q.z === z) || g.grates.push({ z, gw, gl }); made++; } items.splice(0, items.length, ...items.filter(o => o.k !== 'grate')); }
+  // pin rails along the bulwarks at each mast, with belaying pins, and the falls coiled down on deck beside them
+  for (const m of g.masts) for (const s of [-1, 1]) { const z = m, y = g.lv(z); if (!on(z) || deckH(g, s * (g.iw(z) - .6), z) == null) continue; const x = s * (g.iw(z) - .02), n = Math.round(2 + t * .5);
+    p.slab('#7a4e30', x, y + .5, z, .14, .07, 2.2); for (let i = 0; i < n; i++) { const zz = z - .9 + 1.8 * (i + .5) / n; p.bone('#d8b078', [x, y + .45, zz], [x, y + .66, zz], .035); }
+    for (const dz of [-1.5, 1.5]) { const cz = z + dz, cx = s * (g.iw(cz) - .48); if (!on(cz) || deckH(g, cx, cz) == null || busy(cx, cz, .35)) continue; p.ball('#5a4a32', cx + .05, y + .01, cz - .04, .36, .36 * DS, .4); p.ball('#c8b088', cx, y + .03, cz, .33, .33 * DS, .75); p.ball('#9a8460', cx, y + .05, cz, .2, .2 * DS, .55); p.ball('#6a5838', cx, y + .06, cz, .08, .08 * DS, .4); } }
+  // ringbolts for the gun tackles, either side of every gun
+  for (const o of items) if (o.k === 'gun' && on(o.z)) for (const dz of [-.62, .62]) p.ball('#3a3a44', o.x + o.side * .12, g.lv(o.z) + .02, o.z + dz, .07, .05, .7);
+  // scuppers: dark notches at the foot of the bulwark, all along
+  for (let z = -L / 2 + 2; z < L / 2 - 2; z += 2.3) if (on(z)) for (const s of [-1, 1]) { if (s > 0 && Math.abs(z) < 1) continue; p.slab('#1e140e', s * (g.iw(z) + .02), g.lv(z) - .02, z, .1, .1, .32); }
+  // a skylight over the great cabin, on the quarterdeck of the bigger ships
+  if (t >= 3) { const z = g.qz - 4.4 - (t >= 5 ? .4 : 0), y = g.qh; if (on(z) && deckH(g, 0, z) === y && !busy(0, z, 1)) { const w = t >= 5 ? 1.5 : 1.2, l = 1.1; p.slab('#5a3a26', 0, y, z, w, .3, l); p.quad('#5a7890', [-w / 2 + .1, y + .42, z - l / 2 + .12], [0, y + .55, z - l / 2 + .12], [0, y + .55, z + l / 2 - .12], [-w / 2 + .1, y + .42, z + l / 2 - .12], .9); p.quad('#7a9ab0', [0, y + .55, z - l / 2 + .12], [w / 2 - .1, y + .42, z - l / 2 + .12], [w / 2 - .1, y + .42, z + l / 2 - .12], [0, y + .55, z + l / 2 - .12], .5); p.slab('#c8963a', 0, y + .53, z, .06, .04, l - .2); } }
+  // the ship's bell, in a small belfry at the forecastle's front edge
+  if (t >= 2) { const z = g.fz + .45, y = g.fh, x = -1.4; if (on(z) && deckH(g, x, z) === y) { p.bone('#6a4428', [x - .28, y, z], [x - .28, y + 1, z], .07); p.bone('#6a4428', [x + .28, y, z], [x + .28, y + 1, z], .07); p.slab('#6a4428', x, y + 1, z, .7, .1, .16); p.ball('#d8a838', x, y + .78, z, .17, .19, .9); } }
+}
 // which pixels are deck planks, so rain lies on them and not on the hull, rails or cabin fronts
 function deckMask(p) { const m = new Uint8Array(p.w * p.h); for (let k = 0; k < m.length; k++) { const t = p.tg[k]; if (t >= 1 && t <= 3 && p.c[k]) m[k] = 1; } return m; }
 function texture(p, g, shadows) {
@@ -118,23 +151,25 @@ function texture(p, g, shadows) {
     const hm = lv[t] || 0, xm = (x + .5 - ox) / PPM, zm = ((oy - y - .5) / PPM - hm * DC) / DS, pw = .3, j = Math.floor(xm / pw), off = hash(j + 99) * 5, fr = ((xm / pw) % 1 + 1) % 1;
     let f = 1 + (hash(j * 7 + 3) - .5) * .24 + (hash(j * 13 + Math.floor((zm + off) / 5) * 7) - .5) * .1;
     if (Math.floor((xm - 1 / PPM) / pw) !== j) f *= .56; else if (Math.floor((xm - 2 / PPM) / pw) !== j) f *= 1.14; else if (Math.floor((zm + off) / 5) !== Math.floor((zm + off + 1 / (PPM * DS)) / 5)) f *= .74; else if (((zm + off) % 5 + 5) % 5 < .18 && fr > .3 && fr < .5) f *= .82;
-    if (g.fine) { const e = (zm + off) % 5, en = e < 0 ? e + 5 : e; if ((en < .32 || en > 4.68) && (fr > .15 && fr < .4 || fr > .66 && fr < .9) && Math.abs(en < 1 ? en - .22 : en - 4.78) < .07) f *= .62; const gr = hash(j * 131 + Math.floor((zm + off) * 2.3)); if (gr > .8) f *= .92; else if (gr < .1) f *= 1.06; f *= .93 + .1 * Math.cos(clamp(xm / Math.max(1, g.iw(zm)), -1, 1) * 1.5); }
-    if (xm < -g.iw(zm) + .7) f *= .72 + .28 * clamp((xm + g.iw(zm)) / .7, 0, 1); // the port rail's shadow
+    if (g.fine) { const e = (zm + off) % 5, en = e < 0 ? e + 5 : e; if ((en < .32 || en > 4.68) && (fr > .15 && fr < .4 || fr > .66 && fr < .9) && Math.abs(en < 1 ? en - .22 : en - 4.78) < .07) f *= .62; const gr = hash(j * 131 + Math.floor((zm + off) * 2.3)); if (gr > .8) f *= .92; else if (gr < .1) f *= 1.06; f *= .88 + .16 * Math.cos(clamp(xm / Math.max(1, g.iw(zm)), -1, 1) * 1.5); } // the deck is crowned: high and bright down the middle, falling away into shade at the sides
+    const rw = .7 + g.t * .09; if (xm < -g.iw(zm) + rw) f *= .66 + .34 * clamp((xm + g.iw(zm)) / rw, 0, 1) ** .8; // the port rail's shadow, deeper under a big ship's high bulwarks
+    else if (xm > g.iw(zm) - rw * .7) f *= .8 + .2 * clamp((g.iw(zm) - xm) / (rw * .7), 0, 1); // and the starboard waterway, in its own shade
+    if (t === 1 && g.t >= 2 && zm > g.fz - 1.1 && zm < g.fz) f *= .66 + .34 * clamp((g.fz - zm) / 1.1, 0, 1); // the forecastle stands above the deck, and throws its shadow back on it
     for (const s of shadows) { if (s.h !== hm) continue; const dx = s.x1 - s.x0, dz = s.z1 - s.z0, L2 = dx * dx + dz * dz || 1e-6, q = clamp(((xm - s.x0) * dx + (zm - s.z0) * dz) / L2, 0, 1), ex = xm - s.x0 - dx * q, ez = zm - s.z0 - dz * q; if (ex * ex + ez * ez < s.r * s.r) { f *= .72; break; } }
     if (t === 1 && g.t && zm > g.qz && zm < g.qz + .9 && Math.abs(xm) > 1.05) f *= .8;
     c[k] = shade(c[k], f); }
 }
 function shadowsOf(g, items) {
   const S = []; for (const o of items) { const h = g.lv(o.z); if (o.k === 'mast') S.push({ h, x0: o.x + .3, z0: o.z, x1: o.x + 5.5, z1: o.z + 3.6, r: .22 });
-    else if (o.k === 'hatch' || o.k === 'rope') continue; else S.push({ h, x0: o.x + .25, z0: o.z + .15, x1: o.x + o.r * .9, z1: o.z + o.r * .6, r: o.r * .95 }); }
+    else if (o.k === 'hatch' || o.k === 'rope' || o.k === 'boatb') continue; else if (o.k === 'boat') S.push({ h, x0: o.x + .7, z0: o.z - o.bl / 2 + .5, x1: o.x + 1.1, z1: o.z + o.bl / 2, r: o.bw * .55 }); else S.push({ h, x0: o.x + .25, z0: o.z + .15, x1: o.x + o.r * .9, z1: o.z + o.r * .6, r: o.r * .95 }); }
   return S;
 }
 // one ship as two layers: the waist and bow, then the raised stern drawn over whoever stands in front of it
 function deckPix(g, items) {
   g.fine = 1; g.ports = items.filter(o => o.k === 'gun' && o.side < 0).map(o => o.z);
   const { L, B } = g, W = Math.ceil(B * PPM * 1.14 + 60), oy = Math.ceil(10 + ((g.fh + 3.4) * DC + .72 * L * DS) * PPM), H = Math.ceil(oy + (g.dh * DC + L / 2 * DS) * PPM + 16), sh = shadowsOf(g, items);
-  const base = new Pix(W, H, PPM, W / 2, oy, DP); drawHull(base, g, g.t ? g.qz : -L / 2, L / 2); drawStairs(base, g); texture(base, g, sh); const wmB = deckMask(base);
-  const out = { base: base.done(), W, H, ox: W / 2, oy }; out.base.wm = wmB; if (g.t) { const aft = new Pix(W, H, PPM, W / 2, oy, DP); drawHull(aft, g, -L / 2, g.qz); drawQrail(aft, g); texture(aft, g, sh); const wmA = deckMask(aft); out.aft = aft.done(); out.aft.wm = wmA; }
+  const base = new Pix(W, H, PPM, W / 2, oy, DP); drawHull(base, g, g.t ? g.qz : -L / 2, L / 2); drawStairs(base, g); texture(base, g, sh); const wmB = deckMask(base); deckDress(base, g, items, g.t ? g.qz : -L / 2, L / 2);
+  const out = { base: base.done(), W, H, ox: W / 2, oy }; out.base.wm = wmB; if (g.t) { const aft = new Pix(W, H, PPM, W / 2, oy, DP); drawHull(aft, g, -L / 2, g.qz); drawQrail(aft, g); texture(aft, g, sh); const wmA = deckMask(aft); deckDress(aft, g, items, -L / 2, g.qz); out.aft = aft.done(); out.aft.wm = wmA; }
   return out;
 }
 /* ---------- the things on deck, each its own little sprite so you can walk behind them ---------- */
@@ -176,6 +211,20 @@ function itemPix(k, g, o, st = 0) {
     box(p, '#6a4a30', 0, 0, a - .08, 1.88, .16, .16, 1); p.bone('#8a5a34', [-.9, .95, a], [.9, .95, a], .07); return p.done(); }
   if (k === 'barrel') { const p = P(16, 22, 16); p.bone('#9a6a3c', [0, 0, 0], [0, .9, 0], .33, .3); for (const y of [.18, .72]) p.bone('#4a3024', [0, y, 0], [0, y + .07, 0], .345); p.ball('#b8844c', 0, .92, 0, .3, .3 * DS, .85); return p.done(); }
   if (k === 'crate') { const p = P(22, 22, 16); box(p, '#b08a58', 0, 0, 0, .95, .85, .95, 1); box(p, '#8a6a40', 0, .85, 0, .95, .04, .14, 1); box(p, '#8a6a40', 0, .85, 0, .14, .04, .95, 1); return p.done(); }
+  if (k === 'boatb') return P(2, 2, 1).done(); // the boat's ends: nothing to draw, only room it takes
+  if (k === 'boat') { // a pulling boat on two skids: built up in rings, white strake over the ship's colours, dark inside with thwarts and oars
+    const { bl, bw } = o, w = Math.ceil(bw * PPM + 14), oy = Math.ceil((bl / 2 * DS + 1.1 * DC) * PPM + 6), p = P(w, Math.ceil(oy + bl / 2 * DS * PPM + 8), oy), N = 22, hb = bw / 2;
+    const half = u => hb * (u > 0 ? Math.pow(Math.max(0, 1 - u * u), .6) : .55 + .45 * Math.pow(Math.max(0, 1 - u * u), .45)), zz = u => u * bl / 2, st = [];
+    for (let i = 0; i <= N; i++) { const u = i / N * 1.94 - .97; st.push([zz(u), half(u)]); }
+    for (const s of [-1, 1]) { p.slab('#4a3020', 0, 0, s * bl * .26, bw + .6, .3, .32); p.slab('#2e1e14', 0, .3, s * bl * .26, bw + .2, .05, .36); }
+    for (const [z, r] of st) p.ball(g.d.band || '#a8342a', 0, .42, z, r * .8, r * .8 * DS, .45);
+    for (const [z, r] of st) p.ball('#e6dfcc', 0, .72, z, r, r * DS, .6);
+    for (const [z, r] of st) p.ball('#7a4e30', 0, .92, z, r, r * DS, .85);
+    for (const [z, r] of st) if (r > .2) p.ball('#3a2a1e', 0, .95, z, r - .13, (r - .13) * DS, .25);
+    for (const u of [-.5, -.1, .3, .62]) p.slab('#b08458', 0, .94, zz(u), half(u) * 2 - .22, .05, .2);
+    for (const s of [-1, 1]) p.bone('#e0bc84', [s * .3, 1.02, -bl * .34], [s * .26, 1.02, bl * .28], .045);
+    p.ball('#c8b088', .1, 1, -bl * .32, .2, .2 * DS, .7); p.ball('#8a7450', .1, 1.02, -bl * .32, .08, .08 * DS, .5);
+    return p.done(); }
   if (k === 'rope') { const p = P(16, 12, 7); p.ball('#c8b088', 0, .06, 0, .42, .42 * DS, .7); p.ball('#8a7450', 0, .1, 0, .16, .16 * DS, .5); return p.done(); }
   if (k === 'capstan') { const p = P(24, 24, 16); p.bone('#7a5238', [0, 0, 0], [0, .95, 0], .36, .3); p.ball('#8a5a34', 0, .95, 0, .4, .4 * DS, .8); for (let i = 0; i < 4; i++) { const t = i * .785; p.bone('#a8703c', [0, .8, 0], [Math.cos(t) * .95, .8, Math.sin(t) * .95], .05); p.bone('#a8703c', [0, .8, 0], [-Math.cos(t) * .95, .8, -Math.sin(t) * .95], .05); } return p.done(); }
   return null;
@@ -186,7 +235,10 @@ function itemPix(k, g, o, st = 0) {
    The hull curves in below the main deck, so the floor down here is narrower and shorter. */
 function belowGeo(g) {
   const { L, B, hole } = g, LH = hole.LH, L2 = L * .93, top = z => Math.max(0, g.hw(z) - .2), hw = z => Math.abs(z) > L2 / 2 + .01 && z > 0 ? 0 : hullW(clamp(z / (L2 / 2), -1, 1), B * .77);
-  const b = { ...g, hole, LH, fl: -LH, top, hw, iw: hw, side: (z, u) => lerp(top(z), hw(z), u ** 2.2), cabZ: -L / 2 + Math.max(3.4, L * .2), zs: -L / 2 + .5, qh: -LH, t: 0 }; b.berths = berthPlan(b); return b;
+  const b = { ...g, hole, LH, fl: -LH, top, hw, iw: hw, side: (z, u) => lerp(top(z), hw(z), u ** 2.2), cabZ: -L / 2 + Math.max(3.4, L * .2), zs: -L / 2 + .5, qh: -LH, t: 0, T: g.t }; b.berths = berthPlan(b);
+  // a real gun deck on the bigger ships: a battery down both sides amidships, each gun at a port that lets the daylight in
+  b.ports = []; if (g.t >= 3) { const zb = Math.min(L * .3, ...b.berths.map(o => o.z0)) - 1.2; for (let z = b.cabZ + 2.2; z < zb; z += 3.3) for (const s of [-1, 1]) if (b.iw(z) > 2.4) b.ports.push({ s, z, x: s * (b.iw(z) - .78) }); }
+  return b;
 }
 // the crew's own beds, forward: bunks three high along both sides, enough for every sailor she has room for as she comes from the yard. They lie across the ship where she is wide and along her side where she narrows
 const HOMEBERTHS = d => Math.round(d.len * d.beam / 14 + 2);
@@ -217,9 +269,15 @@ function belowItems(b, g) {
   const room = (x, z, r) => open(x, z, r) && !berthAt(b, x, z, r), zb = Math.min(...b.berths.map(o => o.z0)); b.oldSlots = []; for (let z = b.cabZ + 1.4, n = 0; z < L / 2 - 2.6; z += 1.5, n++) for (const s of [-1, 1]) { if (z <= L * .3) { if (n % 2) continue; const x = s * (b.iw(z) - .55); if (Math.abs(x) > 1.15 && room(x, z, .5)) b.oldSlots.push({ x, z }); continue; } const x = s * (b.iw(z) - .55); if (Math.abs(x) > 1.15 && room(x, z, .5)) it.push({ k: 'cargo', side: s, x, z, r: .5, block: 1 }); }
   for (let z = zb - .75, n = it.filter(o => o.k === 'cargo').length; n < 2 && z > b.cabZ + 2; z -= .5) for (const s of [-1, 1]) { const x = s * (b.iw(z) - .55); if (Math.abs(x) > 1.6 && room(x, z, .5)) { it.push({ k: 'cargo', side: s, x, z, r: .5, block: 1 }); n++; } }
   it.filter(o => o.k === 'cargo').forEach((o, i) => { o.i = i; });
+  // the battery and the galley go only where nothing of yours already stands
+  const mine = ((typeof save !== 'undefined' && save.put?.[b.d.id]) || []).filter(o => o.lv), clear = (x, z, r) => room(x, z, r) && belowH(b, x, z) === b.fl && belowH(b, x - r, z) === b.fl && belowH(b, x + r, z) === b.fl && mine.every(o => Math.hypot(o.x - x, o.z - z) > r + 1.2) && (z < hole.z0 - r - .6 || z > hole.z1 + r + .4 || Math.abs(x) > 1.05 + r + .3);
+  for (const q of b.ports) if (clear(q.x - q.s * .5, q.z, .3) && room(q.x, q.z, .62)) it.push({ k: 'lgun', side: q.s, x: q.x, z: q.z, r: .62, block: 1 });
+  if (b.T >= 2) { const zg = Math.max(...g.masts), sp = [[0, zg - 2.2], [0, zg + 2], [0, zg - 3.6], [0, (hole.z1 + zg) / 2]]; for (const [x, z] of sp) if (z < L / 2 - 3 && clear(x, z, .85)) { it.push({ k: 'galley', x, z, r: .85, block: 1 }); break; } }
   it.push({ k: 'lamp', x: 0, z: cz, r: 0 }, { k: 'lamp', x: -1.25, z: (b.cabZ + hole.z0) / 2, r: 0 }, { k: 'lamp', x: 0, z: (hole.z1 + L / 2) / 2, r: 0 });
   for (const o of it) o.h ??= b.fl; return it;
 }
+// daylight laid on a plank: lift it toward warm sunlit wood, keeping its grain
+const sunOn = (v, a) => { const r = v & 255, g = v >> 8 & 255, b = v >> 16 & 255, m = 1 + a * .9; return (0xff000000 | Math.min(255, b * m + a * 18) << 16 | Math.min(255, g * m + a * 52) << 8 | Math.min(255, r * m + a * 78)) >>> 0; }; // pixels are stored a, b, g, r
 // the hull cut open at the level of the main deck: its sides curve in and down to the lower deck, with the ribs showing
 function belowPix(b) {
   const { L, B, d, dh, LH, fl, hole } = b, W = Math.ceil(B * PPM + 50), oy = Math.ceil(10 + (1.5 * DC + L / 2 * DS) * PPM), H = Math.ceil(oy + (dh * DC + L / 2 * DS) * PPM + 12), p = new Pix(W, H, PPM, W / 2, oy, DP);
@@ -236,12 +294,22 @@ function belowPix(b) {
   const rib = (z, col, r) => { for (const s of [-1, 1]) for (let k = 0; k < U; k++) { const u = k / U, v = (k + 1) / U; p.bone(col, [s * (b.side(z, u) - .04), fl * u, z], [s * (b.side(z, v) - .04), fl * v, z], r); } };
   p.fix = 209; for (let z = -L / 2 + 1.2; z < L / 2 - 1; z += 1.5) rib(z, '#5a3c26', .1); p.fix = 208; rib(-L / 2 + .06, '#a8784c', .12); p.fix = 0;
   texture(p, b, []);
+  // daylight through every gunport: a bright square in the side and a warm pool on the planks beneath
+  for (const q of b.ports || []) { const s = q.s, z = q.z, u = .55, sx = s * (b.side(z, u) - .02), y = fl * u; const A = [sx, y - .2, z - .34], B = [sx, y - .2, z + .34], C = [sx, y + .22, z + .34], E = [sx, y + .22, z - .34]; p.quad('#fff0c8', A, B, C, E, 1); p.quad('#fff0c8', E, C, B, A, 1); }
+  { const { w, h, c, tg, ox, oy: OY } = p; for (const q of b.ports || []) { const cx = q.x - q.s * 1.5, cz = q.z, x0 = Math.max(0, Math.floor(ox + (cx - 1.6) * PPM)), x1 = Math.min(w, Math.ceil(ox + (cx + 1.6) * PPM)), yc = OY - (fl * DC + cz * DS) * PPM, y0 = Math.max(0, Math.floor(yc - 1.3 * DS * PPM)), y1 = Math.min(h, Math.ceil(yc + 1.3 * DS * PPM));
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const k = y * w + x; if (tg[k] !== 2 || !c[k]) continue; const ex = ((x + .5 - ox) / PPM - cx) / 1.5, ez = ((OY - y - .5) / PPM - fl * DC) / DS - cz, e = 1 - (ex * ex + (ez / 1.15) ** 2); if (e <= 0) continue; c[k] = sunOn(c[k], .62 * e * e); } } }
+  // sunlight falling through the gratings in the deck above, laid out on the planks in a bright checker
+  { const { w, h, c, tg, ox, oy: OY } = p; for (const q of b.grates || []) { const cz = q.z - .5, sx = .35; for (let y = 0; y < h; y++) { const zm = ((OY - y - .5) / PPM - fl * DC) / DS; if (Math.abs(zm - cz) > q.gl / 2) continue; for (let x = 0; x < w; x++) { const k = y * w + x; if (tg[k] !== 2 || !c[k]) continue; const xm = (x + .5 - ox) / PPM - sx; if (Math.abs(xm) > q.gw / 2) continue; const bar = ((xm + 5) % .26 < .07) || ((zm + 5) % .26 < .06), ed = Math.min(q.gw / 2 - Math.abs(xm), q.gl / 2 - Math.abs(zm - cz)); c[k] = sunOn(c[k], bar ? .08 : ed < .08 ? .3 : .62); } } } }
   const n = 8, run = (hole.z1 - hole.z0) / n; for (let k = 0; k < n; k++) box(p, ['#7a5a3a', '#86623e', '#926c44', '#9e764a', '#aa8052', '#b68a5a', '#c29462', '#ce9e6a'][k], 0, fl, hole.z0 + (k + .5) * run, 1.36, LH * (k + 1) / n - .04, run, 1); // up towards the bow, to the main deck
   for (const s of [-1, 1]) { p.bone('#5a3a26', [s * .74, fl, hole.z0], [s * .74, fl + 1, hole.z0], .07); p.bone('#8a5a34', [s * .74, fl + 1, hole.z0], [s * .74, .75, hole.z1 - .2], .06); }
   return { base: p.done(), W, H, ox: W / 2, oy, rim: Z.map(z => [full(z), z]) };
 }
 function belowItemPix(k, b, o, st = 0) {
   const P = (w, h, oy) => new Pix(w, h, PPM, w / 2, oy, DP);
+  if (k === 'galley') { // the ship's galley: a brick hearth under a copper hood, the fire showing at the front, a kettle on top and the flue going up through the deck
+    const p = P(36, 64, 50); box(p, '#8a4a36', 0, 0, 0, 1.5, .95, 1.2, 1); for (let i = 0; i < 4; i++) box(p, '#7a3e2e', 0, .2 + i * .22, -.61, 1.5, .03, .02, 1); box(p, '#2a1810', 0, .12, -.62, .8, .5, .02, 1); box(p, '#ff9a30', 0, .14, -.64, .62, .26, .02, 1); box(p, '#ffd060', 0, .16, -.66, .3, .12, .02, 1);
+    box(p, '#3a3a46', 0, .95, 0, 1.6, .1, 1.3, 1); p.bone('#c87a44', [.3, 1.05, .1], [.3, 1.45, .1], .32, .3); p.ball('#e09a5a', .3, 1.47, .1, .3, .22, .9); p.bone('#5a5a68', [-.35, 1.05, .2], [-.35, 3, .2], .17); p.bone('#8a8a98', [-.35, 1.9, .2], [-.35, 1.98, .2], .2);
+    for (const x of [-.55, -.2]) p.bone('#a8a8b4', [x, .95, -.62], [x, .62, -.72], .03); return p.done(); }
   if (k === 'post') { const p = P(16, 40, 34); p.bone('#6a4430', [0, 0, 0], [0, 2.6, 0], .3, .28); box(p, '#4a3024', 0, 0, 0, .8, .2, .8, 1); return p.done(); }
   if (k === 'wall') { const w = b.iw(o.z) * 2, ww = Math.ceil(b.top(o.z) * 2 * PPM + 16), p = P(ww, 34, 24), wl = '#6a4a30'; for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { const y = k * .3875, y1 = y + .3875, e = q => s * (b.side(o.z, 1 - q / b.LH) - .05); p.fix = s < 0 ? 5 : 6; p.quad(wl, [s * .62, y, -.07], [e(y), y, -.07], [e(y1), y1, -.07], [s * .62, y1, -.07], .5); if (k === 3) p.quad(wl, [s * .62, y1, -.07], [e(y1), y1, -.07], [e(y1), y1, .07], [s * .62, y1, .07], .95); p.fix = 0; } box(p, '#4a3024', 0, 1.42, 0, 1.3, .14, .16, 1); for (const s of [-1, 1]) box(p, '#4a3024', s * .64, 0, 0, .1, 1.56, .18, 1);
     box(p, '#ffc23a', -w * .3, .8, -.09, .7, .4, .02, 1); return p.done(); }
@@ -444,9 +512,10 @@ function stepWalker(D, c, dt, speed) {
 
 /* ---------- ships at sea: the same hull, rails and decks, with sails set, seen from above at any heading ---------- */
 function seaPix(d, yaw, px, flag = '#1a1422', st = 2, roll = 0, pitch = 0) {
-  const g = shipGeo(d, 1.05); g.deckC = ['#8c7050', '#9a7c58', '#927454']; const { L, B } = g, ppm = px / L, Hm = g.mastH * 1.2, S = Math.ceil(px * 1.3 + Hm * ppm * 1.3 + 16), p = new Pix(S, S, ppm, S / 2, S / 2 + Hm * ppm * .3, VIEW);
+  const g = shipGeo(d, 1.05); g.deckC = DECKS[Math.min(g.t, DECKS.length - 1)].map(c => '#' + [1, 3, 5].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * .76).toString(16).padStart(2, '0')).join('')); const { L, B } = g, ppm = px / L, Hm = g.mastH * 1.2, S = Math.ceil(px * 1.3 + Hm * ppm * 1.3 + 16), p = new Pix(S, S, ppm, S / 2, S / 2 + Hm * ppm * .3, VIEW); // her own deck wood, a little darker seen from the helm
   p.yaw = yaw; p.roll = roll; p.tilt = pitch; p.py = g.dh * .62; p.wet = -Math.abs(Math.sin(pitch)) * L * .42; p.dry = 1;
   drawHull(p, g, -L / 2, L / 2); if (g.t) drawQrail(p, g);
+  if (g.t >= 2) { const ms2 = [...g.masts].sort((a, b) => b - a), zc = ms2.length > 1 ? (ms2[0] + ms2[1]) / 2 : L * .2, bl = g.t >= 5 ? 5.6 : g.t >= 3 ? 4.8 : 4; for (const x of g.t >= 5 ? [-1.1, 1.1] : [0]) { box(p, d.band || '#a8342a', x, 0, zc, 1.3, .35, bl, 1); box(p, '#e6dfcc', x, .35, zc, 1.45, .3, bl * .96, 1); box(p, '#4a3424', x, .62, zc, 1.05, .04, bl * .8, 1); } } // the ship's boats on their skids
   if (g.t >= 2) for (const s of [-1, 1]) for (let z = -L * .3; z < L * .3; z += Math.max(1.8, L / 14)) box(p, '#2a2228', s * g.hw(z) * 1.002, -.75, z, .05, .45, .5, 1); // gunports
   const sail = d.sail, ya = B * 1.2, br = .32, c = Math.cos(br), sn = Math.sin(br); // yards braced round, so the sails catch the light from the side too
   g.masts.forEach((z, i) => { const h = Hm * (i === 1 || g.masts.length === 1 ? 1 : .88), yard = h * .62, top = h * .95, R = (x, y, dz) => [x * c + dz * sn, y, z - x * sn + dz * c];

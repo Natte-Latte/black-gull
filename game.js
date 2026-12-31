@@ -75,7 +75,7 @@ function makeDeck(d, foe) {
   nd.wheel = items.find(o => o.k === 'wheel'); nd.hatch = items.find(o => o.k === 'hatch');
   // the lower deck is built along with the main deck, right beneath it, so the stairs lead straight down into it
   if (g.hole) { const b = nd.bl = belowGeo(g), it = nd.bItems = belowItems(b, g); nd.bsp = belowPix(b); nd.bF = {}; nd.nCargo = it.filter(o => o.k === 'cargo').length; nd.lv = 0; nd.dn = 0;
-    for (const o of it) { o.px = o.x * PPM; o.y = -o.z * PPM; if (['post', 'wall', 'table', 'bed'].includes(o.k)) o.spr = belowItemPix(o.k, b, o); } }
+    for (const o of it) { o.px = o.x * PPM; o.y = -o.z * PPM; if (['post', 'wall', 'table', 'bed', 'galley'].includes(o.k)) o.spr = belowItemPix(o.k, b, o); else if (o.k === 'lgun') o.spr = itemPix('gun', g, o); } }
   return nd;
 }
 const onShip = (x, y) => Math.abs(x / PPM) < D.g.hw(-y / PPM) + .2 && Math.abs(y / PPM) < D.g.L / 2;
