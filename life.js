@@ -154,7 +154,10 @@ function bench(o) {
   const again = () => bench(o); pause('WORK BENCH', [matRow(), el('h3', 'sub', 'YOUR TOOLS'), ...toolCards(again), el('h3', 'sub', 'FOR THE SHIP'), ...BUILDS.map(b => craftCard(b.name, b, b.id, 1, again)), el('h3', 'sub', 'SUPPLIES AND GEAR'), ...RECIPES.map(r => craftCard(r.name, r, r.id, r.n || 0, again)), moveRow(o)]);
 }
 function stove(o) {
-  const c = { fish: 3, wood: 1 }, b = btn('Cook a meal: 3 fish, 1 wood', () => { if (!canPay(c)) return; pay(c); save.fed = Math.min(100, (save.fed ?? 100) + 35); sfx('buy'); tally(); keep(); stove(o); }, 'brass'); b.disabled = !canPay(c) || save.fed >= 99; pause('GALLEY STOVE', [matRow(), el('p', 'big', `Food ${Math.round(save.fed ?? 100)}%`), el('p', '', 'A meal fills the crew by 35%.'), b, moveRow(o)]);
+  const c = { fish: 3, wood: 1 }, b = btn('Cook a meal: 3 fish, 1 wood', () => { if (!canPay(c)) return; pay(c); save.fed = Math.min(100, (save.fed ?? 100) + 35); sfx('buy'); tally(); keep(); stove(o); }, 'brass'); b.disabled = !canPay(c) || save.fed >= 99;
+  if (o.k === 'galley') { const s = { fish: 3, fruit: 2, wood: 1 }, st = btn('Fish stew for all hands: 3 fish, 2 fruit, 1 wood', () => { if (!canPay(s)) return; pay(s); save.fed = Math.min(100, (save.fed ?? 100) + 60); sfx('buy'); sfx('bell'); tally(); keep(); stove(o); }, 'brass'); st.disabled = !canPay(s) || save.fed >= 99; // the ship's own galley: built into her, so it never moves, and it can make a proper stew
+    pause('SHIP\u2019S GALLEY', [matRow(), el('p', 'big', `Food ${Math.round(save.fed ?? 100)}%`), el('p', '', 'A meal fills the crew by 35%. A stew fills them by 60%.'), b, st]); return; }
+  pause('GALLEY STOVE', [matRow(), el('p', 'big', `Food ${Math.round(save.fed ?? 100)}%`), el('p', '', 'A meal fills the crew by 35%.'), b, moveRow(o)]);
 }
 // supplies for sale
 function supplies() {

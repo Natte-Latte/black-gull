@@ -69,7 +69,7 @@ const CREW_TALK = ['Wind’s freshening, captain.', 'We’d follow you anywhere,
 const TALK_TOWN = ['Fine weather for trade, captain.', 'Every town pays a different price for each cargo.', 'Sugar is cheap where they grow it.', 'Silk and spices fetch a fortune anywhere.', 'The governor forgives a lot, for a price.', 'They say the tavern keeper sells treasure maps.', 'Pirates? Here? I never saw any.', 'Our fort has twenty guns. Behave yourself.'];
 const TALK = ['Merchant brigs carry the fattest purses.', 'Bank yer gold before ye chase more.', 'Saw a navy frigate off Nassau. Mind yerself.', 'Treasure galleons run between the Spanish towns.', 'Bigger ship, bigger hold, captain.', 'Wait till they sit in the gold band, then fire!', 'The rum here is half seawater.', 'Chain shot for the sails, lad. Then lay alongside and board.', 'The shipwright has a fine brigantine, if ye have the gold.', 'Stay out of range of the town forts.', 'Storms blow in from the east. Hold yer course.', 'Fair winds, captain!'];
 function makeDeck(d, foe) {
-  const g = shipGeo(d), items = deckItems(g, foe); if (!foe) { g.up = dress(); dressItems(g, items); }
+  const g = shipGeo(d), items = deckItems(g, foe); if (!foe) { g.up = dress(); dressItems(g, items); deckProps(g, items, d); }
   for (const o of items) { o.px = o.x * PPM; o.y = -o.z * PPM; o.h = g.lv(o.z); if (!['mast', 'wheel', 'chest', 'part'].includes(o.k)) o.spr = itemPix(o.k, g, o); }
   const nd = { g, d, items, dress: g.up ? dressKey(g.up) : '', sp: deckPix(g, items), scenes: {}, cove: coveGeo(g), coveSpr: null, sceneId: '', mast: {}, wheelF: {}, chestF: {}, x: 1.6 * PPM, y: .5 * PPM, h: 0, dir: 0, v: 0, armed: true, near: null, ashore: false, path: null, goal: null, crew: [], npcs: [], tap: null, says: [], sails: 0 };
   nd.wheel = items.find(o => o.k === 'wheel'); nd.hatch = items.find(o => o.k === 'hatch');
@@ -139,25 +139,38 @@ function roam(c, dt) {
   if (!c.path && D.pf !== T) {
     if (c.go === 'down') { c.lv = 1; c.go = 'below'; c.trips = 1 + (Math.random() * 3 | 0); set(...lowSpot(), D.low); c.wait = 1; }
     else if (c.go === 'up') { c.lv = 0; c.go = null; gun ? set(c.x0g, c.y0g) : set(...deckSpot()); c.wait = 1; }
-    else { c.wait -= dt; c.kneel = !c.lv && !gun && c.job && c.wait > .8; if (c.wait <= 0 || trouble && away) {
+    else { c.wait -= dt; c.working = !c.lv && !gun && c.job && c.wait > .8 && !c.drill && !trouble; c.kneel = c.working && c.jk !== 1; if (c.wait <= 0 || trouble && away) {
       if (c.go === 'below') { if (trouble && gun || c.trips-- <= 0) { c.go = 'up'; set(0, my, D.low); } else set(...lowSpot(), D.low); c.wait = 1.5 + Math.random() * 5; }
       else if (gun && (trouble || away)) { if (away) { set(c.x0g, c.y0g); c.home = 1; } c.wait = trouble ? 2 : 6 + Math.random() * 14; }
       else if (D.bl && Math.random() < (gun ? .4 : .38) && D.crew.filter(q => q.lv || q.go).length < Math.max(2, D.crew.length * .45)) { set(0, my); if (c.path) c.go = 'down'; c.wait = 1; }
-      else { set(...deckSpot()); c.job = Math.random() < .35; c.wait = 1 + Math.random() * 3.5; } } }
+      else { set(...deckSpot()); c.job = Math.random() < .5; c.jk = Math.random() * 4 | 0; c.drill = null; c.wait = 1 + Math.random() * (c.job ? 6 : 3.5); } } }
   }
-  stepWalker(D, c, dt, (trouble && away ? 3.6 : 2.1) * PPM); if (c.arrived) { c.arrived = 0; if (c.home) { c.home = 0; c.dir = c.x0g > 0 ? 3 : 2; } }
+  stepWalker(D, c, dt, (trouble && away || c.drill ? 3.6 : 2.1) * PPM); if (c.path) c.working = 0; if (c.arrived) { c.arrived = 0; if (c.home) { c.home = 0; c.dir = c.x0g > 0 ? 3 : 2; } }
 }
 function crewTick(c, dt, ashore) {
-  if (c.task) return; if (c.sit || c.idle && !c.path) return; if (!c.path) { c.wait -= dt; c.kneel = !ashore && c.wait > 1 && c.job; if (c.wait <= 0) { c.job = Math.random() < .4; const [tx, ty] = ashore ? coveSpot() : deckSpot(); c.path = findPath(D, c.x, c.y, tx, ty); c.wait = 2 + Math.random() * 5; } }
+  if (c.task) return; if (c.sit || c.idle && !c.path) return; c.working = 0; if (!c.path) { c.wait -= dt; c.working = !ashore && c.wait > 1 && c.job && !c.drill; c.kneel = c.working && c.jk !== 1; if (c.wait <= 0) { c.job = Math.random() < .55; c.jk = Math.random() * 4 | 0; const [tx, ty] = ashore ? coveSpot() : deckSpot(); c.path = findPath(D, c.x, c.y, tx, ty); c.wait = 2 + Math.random() * 5; } }
   stepWalker(D, c, dt, (ashore ? 2.3 : 1.9) * PPM); c.arrived = 0;
 }
-const useSpot = o => o.k === 'built' ? [o.x - Math.sign(o.x || 1) * (o.r + .7), o.z] : o.k === 'node' ? [o.x + (D.x / PPM > o.x ? 1 : -1) * 1.05, o.z - .25] : o.k === 'gold' ? [o.x + .2, o.z + 1.1] : o.k === 'wheel' ? [0, o.z - 1] : o.k === 'gun' ? [o.x - o.side * 1.1, o.z] : o.k === 'loot' ? [o.x, o.z - 1.1] : [o.x, o.z];
+const useSpot = o => o.k === 'built' ? [o.x - Math.sign(o.x || 1) * (o.r + .7), o.z] : o.k === 'node' ? [o.x + (D.x / PPM > o.x ? 1 : -1) * 1.05, o.z - .25] : o.k === 'gold' ? [o.x + .2, o.z + 1.1] : o.k === 'wheel' ? [0, o.z - 1] : o.k === 'gun' ? [o.x - o.side * 1.1, o.z] : o.k === 'galley' ? [o.x, o.z - o.r - .6] : o.k === 'loot' ? [o.x, o.z - 1.1] : [o.x, o.z];
 function goldChest() { pause('CAPTAIN\u2019S CHEST', [el('p', 'big', `${gp(save.gold)} aboard`), el('p', '', `She can carry ${gp(holdCap())}${builds('coffer') ? `, with ${builds('coffer')} gold chest${builds('coffer') > 1 ? 's' : ''} helping` : '. Build gold chests at a work bench to carry more'}. If she sinks, this gold goes with her.`), el('p', '', `${gp(save.bank)} is safe at Gull Cove, and there ${crates() === 1 ? 'is 1 crate' : `are ${crates()} crates`} of cargo in the hold.`)]); }
-function useThing(o) { if (o.k === 'loot') { if (!foesUp() || lootNear() === o) lootView(o); else toast('DEAL WITH HER CREW FIRST', 'warn', 1.6); return; } if (o.k === 'node') { D.chop = o.n; D.chopT = .3; } else if (o.k === 'built') useBuilt(o); else if (o.k === 'hatch') takeStairs(1); else if (o.k === 'stairs') takeStairs(0); else if (o.k === 'gold') goldChest(); else if (o.k === 'wheel') takeHelm(); else if (o.k === 'mate') mateOrders(); else if (o.k === 'inn') innTalk(o.who); else if (o.k === 'mine') throughMouth(1); else if (o.k === 'tavern') enterInn(); else if (o.k === 'yard') { if (D.cove.town) townYard(); else yard(); } else if (o.k === 'cave') coveDrawer(); else if (o.k === 'market') market(); else if (o.k === 'governor') governor(); else if (o.k === 'talk') talk(o.who); }
+function useThing(o) { if (o.k === 'loot') { if (!foesUp() || lootNear() === o) lootView(o); else toast('DEAL WITH HER CREW FIRST', 'warn', 1.6); return; } if (o.k === 'node') { D.chop = o.n; D.chopT = .3; } else if (o.k === 'built') useBuilt(o); else if (o.k === 'hatch') takeStairs(1); else if (o.k === 'stairs') takeStairs(0); else if (o.k === 'gold') goldChest(); else if (o.k === 'wheel') takeHelm(); else if (o.k === 'mate') mateOrders(); else if (o.k === 'inn') innTalk(o.who); else if (o.k === 'mine') throughMouth(1); else if (o.k === 'tavern') enterInn(); else if (o.k === 'yard') { if (D.cove.town) townYard(); else yard(); } else if (o.k === 'cave') coveDrawer(); else if (o.k === 'market') market(); else if (o.k === 'governor') governor(); else if (o.k === 'talk') talk(o.who); else if (o.k === 'bell') drill(); else if (o.k === 'galley') stove(o); }
+// gun drill: the bell sends every hand who isn't already at a gun running to one; beat your best time, and for five minutes the guns load faster
+function drill() {
+  if (D.drill) { sfx('bell'); return; } const guns = D.items.filter(o => o.k === 'gun').sort((a, b) => Math.abs(b.z) - Math.abs(a.z)), men = D.crew.filter(c => !c.lv && !c.go && !c.task && !c.sit && !c.idle && !['nest', 'mate', 'look', 'gun'].includes(c.role));
+  sfx('bell'); setTimeout(() => sfx('bell'), 450); if (!guns.length || !men.length) { toast('EVERY HAND IS ALREADY AT A GUN', '', 2); return; }
+  const st = []; for (let two = 0; two < 3; two++) for (const o of guns) st.push([(o.x - o.side * (1.1 + two * .5)) * PPM, -(o.z + (two === 1 ? .7 : two === 2 ? -.7 : 0)) * PPM]);
+  for (const c of men) { let b = 0, bd = 1e9; st.forEach((p, i) => { const d = Math.hypot(p[0] - c.x, p[1] - c.y) + Math.floor(i / guns.length) * 40; if (p && d < bd) { bd = d; b = i; } }); const [x, y] = st[b]; st[b] = [1e9, 1e9]; c.drill = [x, y]; c.path = findPath(D, c.x, c.y, x, y); c.wait = 10 + Math.random() * 4; c.job = 0; c.working = 0; c.kneel = 0; } // each hand runs to the nearest free place at a gun
+  D.drill = { t: 0, men }; toast('BEAT TO QUARTERS!', '', 1.6);
+}
+function drillTick(dt) {
+  const q = D.drill; if (!q) return; q.t += dt; if (q.t < .5 || !(q.men.every(c => !c.path) || q.t > 30)) return; D.drill = null;
+  const t = Math.round(q.t * 10) / 10, best = save.drill; save.drill = best ? Math.min(best, t) : t; me.drillUntil = w.T + 300; keep(); for (const c of q.men) c.drill = null;
+  toast(`ALL HANDS AT QUARTERS IN ${t.toFixed(1)}s${best ? t < best ? ' · NEW BEST!' : ` · BEST ${best.toFixed(1)}s` : ''}`, 'good', 3.4); setTimeout(() => toast('GUNS LOAD FASTER FOR 5 MINUTES', '', 2.6), 900);
+}
 function walkTick(dt) {
   const k = [keys.right - keys.left + walkIn[0], keys.down - keys.up + walkIn[1]], m = Math.hypot(...k); D.stick = m > .15 && !reading && !mapOpen ? k : null; if (D.stick) D.goal = null;
   D.sails = me.docked ? 0 : me.thr; const wasX = D.x, wasY = D.y; stepWalker(D, D, dt, Math.max(52, 4.4 * PPM) * (D.onSt ? .42 : 1)); if (gliding() && !D.lv && !onShip(D.x, D.y)) { D.x = wasX; D.y = wasY; } stairsTick();
-  chopTick(dt); buildTick(dt); if (D.arrived) { D.arrived = 0; const o = D.goal; D.goal = null; if (o) useThing(o); } if (D.tap) D.tap.t += dt;
+  chopTick(dt); buildTick(dt); drillTick(dt); if (D.arrived) { D.arrived = 0; const o = D.goal; D.goal = null; if (o) useThing(o); } if (D.tap) D.tap.t += dt;
   if (D.boarding) raidTick(dt);
   if (D.inCave === 2) { D.says = D.says.filter(b => (b.t -= dt) > 0); innTick(dt); return; }
   hands(dt); for (const c of D.crew) if (!c.ally) roam(c, dt); if (D.ashore) for (const c of D.npcs) crewTick(c, dt, true);
@@ -166,8 +179,9 @@ function walkTick(dt) {
   D.trail = D.trail || []; if (D.ashore && w.who?.here && !D.lv && !D.inCave) { if ((D.trT = (D.trT || 0) - dt) <= 0) { D.trT = .7; const q = D.npcs.find(c => c.story === w.who.k); D.trail = q ? [[D.x, D.y], ...(findPath(D, D.x, D.y, q.x, q.y + PPM) || [])] : []; } } else D.trail = [];
   if (D.ashore) for (const c of D.npcs) { if (c.soldier) continue; c.quiet -= dt; if (c.quiet <= 0 && !D.lv && !D.says.length && Math.hypot(c.x - D.x, c.y - D.y) < 3 * PPM) { D.says.push({ who: c, s: pick(c.town ? TALK_TOWN : TALK), t: 3.6 }); c.quiet = 16 + Math.random() * 10; } }
   const xm = D.x / PPM, zm = -D.y / PPM; let near = null, nd = 1.6;
-  if (D.lv) { const gold = D.bItems.find(q => q.k === 'gold'); const gd = Math.hypot(gold.x - xm, gold.z - zm); let nr = gd < 1.7 ? gold : null; { let b = nr ? gd : 1.9; for (const q of D.bItems) if (q.k === 'built') { const e = Math.hypot(q.x - xm, q.z - zm); if (e < b) { b = e; nr = q; } } } D.near = nr; return; }
+  if (D.lv) { const gold = D.bItems.find(q => q.k === 'gold'); const gd = Math.hypot(gold.x - xm, gold.z - zm); let nr = gd < 1.7 ? gold : null; { let b = nr ? gd : 1.9; for (const q of D.bItems) if (q.k === 'built' || q.k === 'galley') { const e = Math.hypot(q.x - xm, q.z - zm) - (q.k === 'galley' ? .5 : 0); if (e < b) { b = e; nr = q; } } } D.near = nr; return; }
   for (const o of D.items) { if (o.k !== 'gun' && o.k !== 'built') continue; const dd = Math.hypot(o.x - xm, o.z - zm) - (o.k === 'built' ? .6 : 0); if (dd < nd) { nd = dd; near = o; } }
+  { const b = D.g.bell; if (b && !near && !D.ashore && !D.raid && !D.boarding && Math.hypot(b.x - xm, b.z + .9 - zm) < 1.3) near = { k: 'bell', label: D.drill ? 'ALL HANDS, MOVE!' : 'BEAT TO QUARTERS', x: b.x, z: b.z + .9 }; } // the ship's bell: ring it and see how fast your crew can reach the guns
   if (D.ashore) for (const d of D.cove.doors) { const dd = Math.hypot(d.x - xm, d.z - zm); if (dd < 2.2) near = d; }
   if (D.ashore) for (const c of D.npcs) if (c.story && Math.hypot(c.x - D.x, c.y - D.y) < 1.9 * PPM) near = { k: 'talk', who: c.story, label: `TALK TO ${CAST[c.story].name.toUpperCase()}`, x: c.x / PPM, z: -c.y / PPM - 1 };
   if (D.ashore && !near && !onShip(D.x, D.y)) { let b = 1.9; for (const n of D.cove.nodes) { const e = Math.hypot(n.x - xm, n.z - zm); if (e < b && !nodeGone(D.cove, n)) { b = e; near = { k: 'node', n, x: n.x, z: n.z }; } } }
@@ -194,7 +208,10 @@ function tapAt(clientX, clientY) {
 function walkMode(on) { if (helm === on) view.keep(on ? 1 : -1); helm = !on; w.deck = on ? D : null; if (!!view.zoom !== on) view.size(on); document.body.classList.toggle('walking', on); $('#helm').hidden = on; $('#walk').hidden = !on; if (on) { me.rud = 0; rudIn = 0; wheelA = 0; } const c = view.cam; c.rot = on ? me.h : 0; c.z = on ? deckZoom() : me.d.zoom; c.x = me.x; c.y = me.y; }
 function takeHelm() { if (helm || gliding()) return; endRaid(); D.lv = 0; D.dn = 0; const [x, z] = useSpot(D.wheel); D.x = x * PPM; D.y = -z * PPM; D.h = D.g.lv(z); D.dir = 1; D.path = null; D.goal = null; pilot.on = 0; pilot.done = 0; walkMode(false); sfx('bell'); if (save.seen === 0) { save.seen = 1; setTimeout(() => toast(document.body.classList.contains('keyed') ? 'PRESS W FOR MORE SAIL, A AND D TO STEER' : 'TAP MORE SAIL TO GET UNDER WAY', 'good', 4), 600); } }
 function leaveHelm() { if (!helm) return; const [x, z] = useSpot(D.wheel); D.x = x * PPM; D.y = -z * PPM; D.h = D.g.lv(z); D.dir = 0; D.armed = false; D.path = null; walkMode(true); if (!me.docked && me.thr > 0) { pilot.sail = me.thr; pilotGo(w.target ? 'course' : 'hold', 1); } }
-function makePals() { w.pals = []; for (const [dx, dy, i] of [[-.3, .08, 2], [.28, -.05, 1], [-.25, -.22, 1], [.3, .2, 0]]) { const x = HOME.x + dx, y = HOME.y + dy; if (w.pals.length < 2 && !isLand(x, y) && field(x, y) < 70) w.pals.push({ d: SHIPS[i], x, y, h: dx * 9 + dy * 5, u: 0, pal: 1, flag: '#1a1422' }); } }
+function makePals() { w.pals = []; for (const [dx, dy, i] of [[-.3, .08, 2], [.28, -.05, 1], [-.25, -.22, 1], [.3, .2, 0]]) { const x = HOME.x + dx, y = HOME.y + dy; if (w.pals.length < 2 && !isLand(x, y) && field(x, y) < 70) w.pals.push({ d: SHIPS[i], x, y, h: dx * 9 + dy * 5, u: 0, pal: 1, flag: '#1a1422' }); } palsClear(); }
+// the friendly ships moored at Gull Cove lie clear of your berth there, however big your own ship has grown
+function palsClear() { if (!me) return; for (const p of w.pals) { const need = shipR(me) + shipR(p) + .05, a0 = Math.atan2(p.y - HOME.y, p.x - HOME.x); if (Math.hypot(p.x - HOME.x, p.y - HOME.y) >= need && w.pals.every(q => q === p || Math.hypot(q.x - p.x, q.y - p.y) >= (shipR(q) + shipR(p)) * 1.35)) continue;
+  out: for (let r = need; r < need + 1.5; r += .05) for (let i = 0; i < 24; i++) { const a = a0 + (i & 1 ? 1 : -1) * Math.ceil(i / 2) * .26, x = HOME.x + Math.cos(a) * r, y = HOME.y + Math.sin(a) * r; if (isLand(x, y) || field(x, y) >= 70 || w.pals.some(q => q !== p && Math.hypot(q.x - x, q.y - y) < (shipR(q) + shipR(p)) * 1.35)) continue; p.x = x; p.y = y; break out; } } }
 
 /* ---------- at the helm ---------- */
 function setSail(v) { v = clamp(v, 0, 2); if (v === me.thr) return; me.thr = v; sfx('tick'); if (save.seen === 1 && v > 0) { save.seen = 2; setTimeout(() => toast('MERCHANT SHIPS SAIL THE LANES NEAR TOWNS. CHASE ONE AND FIRE YOUR GUNS', 'good', 5), 1500); } }
@@ -241,7 +258,7 @@ function hurtMe(v) { if ((reading || mapOpen) && me.calmT > 6) { closeDrawer(); 
 
 /* ---------- guns ---------- */
 const ARC = 1.3, SHOTS = { round: ['ROUND SHOT', 'BREAKS HULLS'], chain: ['CHAIN SHOT', 'CUTS SAILS'], grape: ['GRAPESHOT', 'HITS CREW'] }, shot = () => SHOTS[save.shot] ? save.shot : 'round';
-const reach = () => ARC * (has('long') ? 1.35 : has('carron') ? .75 : 1) * (shot() === 'grape' ? .8 : 1) * K('reach'), reloadMax = () => (2 + tierOf(me.d) * .12) * (1.3 - .35 * crewN() / crewCap()) / loadK() * (has('long') ? 1.15 : has('double') ? 1.25 : 1);
+const reach = () => ARC * (has('long') ? 1.35 : has('carron') ? .75 : 1) * (shot() === 'grape' ? .8 : 1) * K('reach'), reloadMax = () => (w.T < (me.drillUntil || 0) ? .88 : 1) * (2 + tierOf(me.d) * .12) * (1.3 - .35 * crewN() / crewCap()) / loadK() * (has('long') ? 1.15 : has('double') ? 1.25 : 1);
 // the band off each side where a broadside reaches
 function arcPts(side, s = me, A = reach()) { const fx = Math.sin(s.h), fy = -Math.cos(s.h), rx = Math.cos(s.h) * side, ry = Math.sin(s.h) * side, l = shipPx(s.d) * .45 / me.d.zoom, w0 = shipR(s) * .45, P = (a, o) => [s.x + fx * a + rx * o, s.y + fy * a + ry * o]; return [P(-l, w0), P(l, w0), P(l + A * .45, A), P(-l - A * .45, A)]; }
 function beam(side, s) { const fx = Math.sin(me.h), fy = -Math.cos(me.h), rx = Math.cos(me.h) * side, ry = Math.sin(me.h) * side, dx = s.x - me.x, dy = s.y - me.y; return [dx * rx + dy * ry, dx * fx + dy * fy]; }
@@ -392,7 +409,7 @@ function storms(dt) {
 const GLIDE = 3.4, gliding = () => !!me.docked && !!dock && !dock.on;
 function dockAt() {
   if (me.docked || D.lv || D.build || !w.ring || (!w.ring.home && !w.ring.wild && save.wanted >= 2)) return; const p = w.ring.wild ? shoreSpot(w.ring, me.x, me.y) : w.ring; shoreReady(p.id); if (!helm) view.keep(0);
-  me.thr = 0; me.rud = 0; pilot.on = 0; pilot.dock = 0; me.h = save.h = dockH(p); me.docked = save.docked = p.id; save.in = ''; save.x = p.x; save.y = p.y; dock = { p, t: 0, L: Math.min(330, view.H * .75) }; glide(0); D.path = null; D.goal = null; setAshore(true); if (helm) leaveHelm(); const c = view.cam; c.x = me.x; c.y = me.y; c.rot = me.h; sfx('splash'); keep();
+  me.thr = 0; me.rud = 0; pilot.on = 0; pilot.dock = 0; me.h = save.h = dockH(p); me.docked = save.docked = p.id; save.in = ''; palsClear(); save.x = p.x; save.y = p.y; dock = { p, t: 0, L: Math.min(330, view.H * .75) }; glide(0); D.path = null; D.goal = null; setAshore(true); if (helm) leaveHelm(); const c = view.cam; c.x = me.x; c.y = me.y; c.rot = me.h; sfx('splash'); keep();
 }
 function glide(q) { const z = deckZoom(), k = (1 - q) ** 1.8, a = 30 * (1 - q) ** 2.4 / z, b = dock.L * k / z, p = dock.p; me.x = p.x - Math.cos(me.h) * a - Math.sin(me.h) * b; me.y = p.y - Math.sin(me.h) * a + Math.cos(me.h) * b; me.u = me.d.speed * .8 * (1 - q) ** 1.1; }
 // the game can be closed between tying up and coming ashore. Then the arrival, with its gold for the cave, still happens when it is opened again
@@ -443,7 +460,7 @@ function fitOut() {
   drawer('SHIPWRIGHT', kids); reading = true;
 }
 function buy(d) { if (save.bank < d.price || save.fleet.includes(d.id) || !me.docked) return; save.bank -= d.price; save.fleet.push(d.id); sfx('buy'); helmShip(d); big('NEW SHIP!', d.name, 2.4); yard(); }
-function helmShip(d) { D.build = null;  const was = D && !onShip(D.x, D.y) ? D.near?.k || 'yard' : null; save.ship = d.id; me.d = d; refit(); me.hp = save.hp = maxHp(); D = makeDeck(d); setAshore(!!me.docked); if (was && D.ashore) { const dd = D.cove.doors.find(o => o.k === was) || D.cove.doors[1]; D.x = dd.x * PPM; D.y = -dd.z * PPM; D.h = D.cove.gy(dd.x, dd.z); D.armed = true; } walkMode(!helm); if (view.zoom) view.size(true); view.spr = {}; carryOver(); keep(); }
+function helmShip(d) { D.build = null; view.rigs?.clear(); view.rigsH?.clear(); view.rigNear?.clear();  const was = D && !onShip(D.x, D.y) ? D.near?.k || 'yard' : null; save.ship = d.id; me.d = d; refit(); me.hp = save.hp = maxHp(); D = makeDeck(d); setAshore(!!me.docked); if (was && D.ashore) { const dd = D.cove.doors.find(o => o.k === was) || D.cove.doors[1]; D.x = dd.x * PPM; D.y = -dd.z * PPM; D.h = D.cove.gy(dd.x, dd.z); D.armed = true; } walkMode(!helm); if (view.zoom) view.size(true); view.spr = {}; carryOver(); palsClear(); keep(); } // ships are drawn at a new size for a new ship
 function closeDrawer() { reading = false; liveView = null; for (const id of ['#menu', '#cove']) $(id).hidden = true; }
 function wrecked() { endRaid();
   closeDrawer(); closeMap();

@@ -70,6 +70,8 @@ const ISLES = [
 ].map(([id, name, lon, lat, grow, line, soil]) => { LAND.push(...(SHAPE[id] || [[0, 0, .3, .22]]).map(([a, b, rx, ry]) => blob(lon + a, lat + b, rx, ry))); const [x, y] = toXY(lon, lat - .34), [cx, cy] = toXY(lon, lat); return { id, name, place: 'Wild island', x, y, cx, cy, pax: 0, goods: '', line, wild: 1, grow, soil }; });
 
 // pirate ships you can own, smallest first. speed in degrees a second, hp is the hull, guns a side, hold is gold you can carry, off is gold an hour while away
+// at the helm the bigger ships are seen closer in, so a man-o'-war fills the screen like the great ship she is; everything round her scales with her
+const HELMK = d => 1.12 + .38 * Math.max(0, Math.min(1, (d.len - 22) / 50));
 const SHIPS = [
   { id: 'sloop', name: 'Sloop', len: 22, beam: 6.5, deck: 2.4, kn: 10, speed: .62, turn: 1.7, hp: 60, guns: 2, hold: 600, price: 0, zoom: 66, hull: '#6a4a34', band: '#3a2a22', sail: '#ece0c4', masts: 1, tag: 'Quick and nimble, with two guns a side.' },
   { id: 'schooner', name: 'Schooner', len: 28, beam: 7, deck: 2.6, kn: 11, speed: .68, turn: 1.55, hp: 90, guns: 3, hold: 1200, price: 1500, zoom: 60, hull: '#3a6a5a', band: '#2a2a34', sail: '#e8dcc0', masts: 2, tag: 'The fastest thing on the water. Three guns a side.' },
@@ -79,6 +81,7 @@ const SHIPS = [
   { id: 'galleon', name: 'War Galleon', len: 62, beam: 14, deck: 4.8, kn: 11, speed: .78, turn: .8, hp: 420, guns: 14, hold: 20000, price: 120000, zoom: 38, hull: '#7a4a2a', band: '#ffc23a', sail: '#625c6c', masts: 3, tag: 'A captured treasure galleon with fourteen guns a side.' },
   { id: 'manowar', name: 'Man-o’-War', len: 72, beam: 16, deck: 5.4, kn: 12, speed: .82, turn: .7, hp: 600, guns: 20, hold: 40000, price: 300000, zoom: 34, hull: '#44445a', band: '#ffc23a', sail: '#5c5666', masts: 3, tag: 'Twenty guns a side. The navy itself steers clear.' }
 ];
+for (const q of SHIPS) q.zoom = Math.round(q.zoom * HELMK(q) * 10) / 10;
 // the ships you hunt, and the ships that hunt you
 const PREY = [
   { id: 'ketch', name: 'fishing ketch', len: 18, beam: 5.5, deck: 2, hp: 30, gold: [60, 140], speed: .4, turn: 1.3, hull: '#6a4a34', band: '#3a2a22', sail: '#f0e8d8', masts: 1, flag: '#3f8fe0' },

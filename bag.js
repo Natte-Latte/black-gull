@@ -82,12 +82,25 @@ function chopTick(dt) {
 const railAt = (g, x, z) => (x < 0 ? -1 : 1) * Math.round((g.hw(z) - .16) * 20) / 20;
 function toRail(o) { // lines placed before they had a rail to sit on move to the nearest free stretch
   const g = D.g, B = { id: 'line', lv: 0 }, s = o.x < 0 ? -1 : 1; for (let d = 0; d < g.L; d += .25) for (const q of [1, -1]) for (const e of [s, -s]) { const z = Math.round((o.z + d * q) * 4) / 4, x = railAt(g, e, z); if (!why(B, x, z, o)) { Object.assign(o, { x, z, f: e, lv: 0, rail: 1 }); return; } } placed().splice(placed().indexOf(o), 1); give('line', 1); }
+// whether a thing you built still fits where it stands: inside the rails, on level floor, clear of the ship's own fittings and your other things
+function fits(id, lv, x, z, self) {
+  const g = lv ? D.bl : D.g, r = BUILD(id).r, H = lv ? belowH : deckH; if (!g) return false; if (Math.abs(x) + r > Math.min(g.iw(z), g.iw(z + r * .7), g.iw(z - r * .7)) + .04 || z > g.L / 2 - 1.4 || z < (lv ? g.zs + .5 : -g.L / 2 + .8) + r * .5 || behindWall(g, x, z, lv)) return false;
+  const h0 = H(g, x, z); if (h0 == null || lv && berthAt(g, x, z, r)) return false; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r, h = H(g, Math.sign(px) * Math.min(Math.abs(px), g.iw(pz) - .45), pz); if (h == null || Math.abs(h - h0) > .05) return false; }
+  for (const o of lv ? D.bItems : D.items) { if (o.k === 'built' || !o.block && !['gun', 'wheel'].includes(o.k)) continue; const rr = o.k === 'wheel' ? 1.3 : o.k === 'gun' ? Math.max(o.r || .6, .8) + .25 : o.r || .5; if (Math.hypot(o.x - x, o.z - z) < rr + r) return false; }
+  return placed().every(o => o === self || !!o.lv !== !!lv || BUILD(o.id).rail || Math.hypot(o.x - x, o.z - z) >= BUILD(o.id).r + r + .1);
+}
+// after the ship changes shape (she was made slimmer, or new fittings came aboard) anything of yours left outside the rails moves inward to the nearest free floor; nothing is ever thrown away
+function settleBuilt() {
+  for (const o of [...placed()]) { if (BUILD(o.id)?.rail && o.rail && !o.lv) { o.x = railAt(D.g, o.f || (o.x < 0 ? -1 : 1), o.z); continue; } if (!BUILD(o.id) || BUILD(o.id).rail || fits(o.id, o.lv, o.x, o.z, o)) continue; let done = 0;
+    for (let d = .25; d < 14 && !done; d += .25) for (let i = 0, n = Math.max(8, Math.round(d * 10)); i < n && !done; i++) { const a = i / n * 6.2832, x = Math.round((o.x * .9 + Math.cos(a) * d) * 4) / 4, z = Math.round((o.z + Math.sin(a) * d) * 4) / 4; if (fits(o.id, o.lv, x, z, o)) { o.x = x; o.z = z; done = 1; } }
+    if (!done) { placed().splice(placed().indexOf(o), 1); give(o.id, 1); } } // no room anywhere: back into your bag
+}
 function syncBuilt() {
   if (!D) return; const g = D.g, b = D.bl; bag();
   const old = save.built?.[me.d.id]; if (old && b) { delete save.built[me.d.id]; for (const i in old) { const s = b.oldSlots[i], id = old[i]; if (!BUILD(id)) continue; if (s) placed().push({ id, x: Math.round(s.x * 4) / 4, z: Math.round(s.z * 4) / 4, f: s.x < 0 ? -1 : 1, lv: 1 }); else give(id, 1); } }
   if (save.mat) { let left = 0; for (const k in save.mat) left += save.mat[k] = give(k, save.mat[k] || 0); if (!left) delete save.mat; }
   D.items = D.items.filter(o => o.k !== 'built'); if (b) D.bItems = D.bItems.filter(o => o.k !== 'built');
-  for (const o of [...placed()]) if (BUILD(o.id).rail && !o.rail) toRail(o);
+  settleBuilt(); for (const o of [...placed()]) if (BUILD(o.id).rail && !o.rail) toRail(o);
   for (const o of placed()) { const q = { k: 'built', b: o, x: o.x, z: o.z, px: o.x * PPM, y: -o.z * PPM, h: o.lv ? b?.fl : g.lv(o.z), r: BUILD(o.id).r, block: BUILD(o.id).rail ? 0 : 1, side: o.f }; if (!o.lv) D.items.push(q); else if (b) D.bItems.push(q); }
   buildWalk(D); if (D.grid) for (const c of [D, ...D.crew]) { if (c.role === 'nest' || c.role === 'mate') continue; const G = c.lv ? D.low : D.grid; if (!G) continue; const [i, j] = cellOf(G, c.x, c.y); if (isNaN(cellH(G, i, j))) { const q = nearOpen(G, i, j, 12); if (q) { c.x = G.x0 + (q[0] + .5) * CELL; c.y = G.y0 + (q[1] + .5) * CELL; } } }
 }
