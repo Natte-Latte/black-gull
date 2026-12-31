@@ -31,6 +31,16 @@ let fitNow = []; const has = id => fitNow.includes(id);
 function refit() { fitNow = fitted(); tally(); { const s = dressed(me.d); me.skin = s === me.d ? null : s; } dressDeck(); }
 function winPart(id) { const g = gear(); if (g.own.includes(id)) return; g.own.push(id); if (!g.fit.figure) g.fit.figure = id; refit(); keep(); setTimeout(() => { big('NEW FIGUREHEAD!', `${PART(id).name}. ${PART(id).good}`, 4); sfx('buy'); }, 2600); }
 // the old star upgrades are paid back in full
+// the War Galleon and the Man-o'-War were too big to run on a phone, and are gone from the yard. A save that had either is put right once: each one's price goes back in the bank, a captain aboard one moves to the frigate, and everything placed aboard them comes across (fleetIn, in bag.js)
+const GONE = { galleon: { name: 'War Galleon', price: 120000 }, manowar: { name: 'Man-o\u2019-War', price: 300000 } };
+function fleetFix(s) {
+  const had = (s.fleet || []).filter(id => GONE[id]), moved = !!GONE[s.ship], left = Object.keys(s.put || {}).filter(id => GONE[id]); if (!had.length && !moved && !left.length) return;
+  let back = had.reduce((a, id) => a + GONE[id].price, 0); s.fleet = (s.fleet || ['sloop']).filter(id => !GONE[id] && SHIPS.some(q => q.id === id)); if (!s.fleet.length) s.fleet = ['sloop'];
+  if (moved) { if (!s.fleet.includes('frigate')) { s.fleet.push('frigate'); back = Math.max(0, back - SHIP('frigate').price); } s.ship = 'frigate'; s.hp = 1e9; } // she comes out of the yard sound
+  s.bank = (s.bank || 0) + back; s.comeOver = [...(s.comeOver || []), ...left.flatMap(id => s.put[id] || [])]; for (const id of left) delete s.put[id];
+  const t = s.tune || {}; if (moved && s.maxed) { const f = t.frigate || (t.frigate = {}), sum = Object.values(f).reduce((a, v) => a + v, 0); if (sum < 7) { t.frigate = { oak: 4, powder: 3 }; } } for (const id in GONE) delete t[id];
+  const n = s.goneNote || (s.goneNote = { back: 0, moved: 0 }); n.back += back; n.moved = n.moved || (moved ? 1 : 0);
+}
 function swapOldUpgrades() { const o = save.up || {}; let back = 0; for (const k in o) for (let i = 0; i < o[k]; i++) back += [1000, 3500, 9000][i] || 0; save.up = {}; if (back) { save.bank += back; setTimeout(() => toast(`THE SHIPWRIGHT HAS NEW PARTS. YOUR OLD UPGRADES WERE PAID BACK: ${gp(back).toUpperCase()}`, 'good', 6), 3200); } }
 const maxHp = () => Math.round(me.d.hp * K('hull')), holdBase = () => Math.round(me.d.hold * K('hold')), cofferCap = () => Math.round(me.d.hold * .2), holdCap = () => holdBase() + builds('coffer') * cofferCap(), spdK = () => (me.boost > 0 ? 1.75 : 1) * K('speed') * wetK();
 const SHIP = id => SHIPS.find(s => s.id === id) || SHIPS[0], PORT = id => PORTS.find(p => p.id === id) || ISLES.find(p => p.id === id), tierOf = d => Math.max(0, SHIPS.indexOf(d));
@@ -48,7 +58,7 @@ const aimT = { '-1': null, 1: null };
 const w = { T: 0, me: null, ships: [], pals: [], bergs: [], storms: [], foam: [], smoke: [], balls: [], fx: [], aim: null, lock: null, target: null, ring: null, dockR: .5, deck: null, kegs: [], loot: [], bombs: [], later: [], danger: [], who: null };
 const keys = { left: 0, right: 0, up: 0, down: 0 };
 
-function board() { { const p = ISLES.find(q => q.id === save.docked); if (p && isLand(save.x, save.y)) { const s = shoreSpot(p, save.x, save.y); save.x = s.x; save.y = s.y; save.h = dockH(s); } } const d = SHIP(save.ship); me = { x: save.x, y: save.y, h: save.h, u: 0, thr: 0, rud: 0, d, docked: save.docked, hp: save.hp }; w.me = me; swapOldUpgrades(); refit(); me.hp = Math.min(me.hp, maxHp()); w.kegs = []; w.loot = []; w.bombs = []; view.cam.x = me.x; view.cam.y = me.y; D = makeDeck(d); setAshore(!!me.docked); walkMode(true); view.cam.z = deckZoom(); view.cam.rot = me.h; makePals(); }
+function board() { fleetFix(save); { const p = ISLES.find(q => q.id === save.docked); if (p && isLand(save.x, save.y)) { const s = shoreSpot(p, save.x, save.y); save.x = s.x; save.y = s.y; save.h = dockH(s); } } const d = SHIP(save.ship); me = { x: save.x, y: save.y, h: save.h, u: 0, thr: 0, rud: 0, d, docked: save.docked, hp: save.hp }; w.me = me; swapOldUpgrades(); refit(); me.hp = Math.min(me.hp, maxHp()); w.kegs = []; w.loot = []; w.bombs = []; view.cam.x = me.x; view.cam.y = me.y; D = makeDeck(d); setAshore(!!me.docked); walkMode(true); view.cam.z = deckZoom(); view.cam.rot = me.h; makePals(); fleetIn(); }
 const turnOf = () => me.d.turn * (has('storm') ? 1.3 : 1) * K('turn');
 const shipR = s => shipPx(s.d) * .4 / me.d.zoom, dockR = () => .3 + shipPx(me.d) / me.d.zoom * .35;
 const deckZoom = () => me.d.zoom * D.g.L * PPM * DS / shipPx(me.d) * DECKK; // the world round her drawn a little bigger than her own deck, so she looks smaller in it

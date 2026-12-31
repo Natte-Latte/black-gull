@@ -12,7 +12,7 @@ On a phone, open the page and use Add to Home Screen. It gets its own icon and o
 
 ## Saved loot
 
-`loot.json` is the captain's own save: the Man-o'-War and every other ship, every part, tool and officer she has room for, a full crew, and the story finished. New players never get it: everyone starts with an empty bag, no gold and a small sloop. It loads in two ways:
+`loot.json` is the captain's own save: the Pirate Frigate (the biggest ship since the War Galleon and the Man-o'-War were taken out) and every other ship, every part, tool and officer she has room for, a full crew, and the story finished. New players never get it: everyone starts with an empty bag, no gold and a small sloop. It loads in two ways:
 
 - In the game, open Settings and tap the word Settings seven times. A button appears that swaps it in for the save in that browser, after asking once more. The old save is kept beside it, and the same place puts it back.
 - Through the page's address with `?captain` on the end, in a browser that has never played.

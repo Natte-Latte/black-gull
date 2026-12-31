@@ -9,7 +9,7 @@ const padTo = (a, n) => { while (a.length < n) a.push(null); return a; };
 const maxOf = id => BUILD(id).many === 1 ? 1e9 : BUILD(id).max || 1;
 const placed = () => { const b = save.put || (save.put = {}); return b[me.d.id] || (b[me.d.id] = []); }, builds = id => placed().reduce((a, o) => a + (o.id === id), 0);
 function bag() { // an older save kept one number for each supply: it all goes in the bag, and what doesn't fit goes in barrels later
-  if (!save.inv) { save.inv = []; padTo(save.inv, BAG()); if (save.mat) for (const k in save.mat) { if (MATS[k]) save.mat[k] = stash(save.inv, k, save.mat[k] || 0); else delete save.mat[k]; } } return padTo(save.inv, BAG());
+  if (!save.inv) { save.inv = []; padTo(save.inv, BAG()); if (save.mat) for (const k in save.mat) { if (MATS[k]) save.mat[k] = stash(save.inv, k, save.mat[k] || 0); else delete save.mat[k]; } } const a = padTo(save.inv, BAG()); while (a.length > BAG() && !a[a.length - 1]) a.pop(); return a; // extra pockets, made so nothing was lost, go once they are empty
 }
 const casks = () => placed().filter(o => o.id === 'barrel').map(o => padTo(o.inv || (o.inv = []), BARREL())), holds = () => [bag(), ...casks()];
 const countIn = (inv, k) => inv.reduce((a, s) => a + (s?.k === k ? s.n : 0), 0), have = k => holds().reduce((a, i) => a + countIn(i, k), 0);
@@ -175,6 +175,20 @@ function settle(o) { // find o a place aboard this ship, on the deck it stood on
     const s = o.x < 0 ? -1 : 1, off = ([x, z]) => Math.abs(z - o.z) + (Math.sign(x) === s ? 0 : 1.5) + (rail ? 0 : Math.max(0, g.iw(z) - Math.abs(x)) * 1.6); spots.sort((a, b) => off(a) - off(b));
     for (const [x, z] of spots) if (!why(B, x, z)) { Object.assign(o, { x, z, f: x < 0 ? -1 : 1, lv }); if (rail) o.rail = 1; placed().push(o); syncBuilt(); return 1; } }
   return 0;
+}
+// into the bag even past its size: used only where something would otherwise be lost
+function keepSafe(k, n) { n = give(k, n, [bag()]); const inv = bag(); while (n > 0) { const q = Math.min(n, stackOf(k)); inv.push({ k, n: q }); n -= q; } }
+// once, after the War Galleon and the Man-o'-War left the game: what stood aboard them is placed on this ship, and what doesn't fit goes in the bag with its contents. And never more than 5 hammocks aboard a ship
+function fleetIn() {
+  if (!D || D.boarding || !D.grid) return; const note = save.goneNote, list = save.comeOver || []; delete save.comeOver; let bagged = 0, extra = 0;
+  for (const o of list) { if (!BUILD(o.id)) continue; if (placed().filter(q => q.id === o.id).length < maxOf(o.id) && settle(o)) continue; for (const s of o.inv || []) if (s) keepSafe(s.k, s.n); keepSafe(o.id, 1); bagged++; }
+  for (const id in save.put || {}) { const L = save.put[id]; for (const o of L.filter(q => q.id === 'bunk').slice(maxOf('bunk'))) { L.splice(L.indexOf(o), 1); extra++; if (give('bunk', 1, [bag()])) for (const [k, v] of Object.entries(BUILD('bunk').cost)) keepSafe(k, v); } } // paid back in wood and cloth if the bag has no pocket for it
+  if (!note && !list.length && !extra) return; if (list.length || extra) syncBuilt();
+  if (note?.moved) { refit(); me.hp = save.hp = maxHp(); if (save.maxed) save.hands = crewCap(); }
+  save.hands = Math.min(crewN(), crewCap()); jobs_(); crewSync(); if (save.gold > holdCap()) { save.bank += save.gold - holdCap(); save.gold = holdCap(); } // gold the smaller hold can't take goes to the bank
+  delete save.goneNote; tally(); keep();
+  const said = note ? (note.moved ? 'THE GALLEON AND MAN-O\u2019-WAR ARE GONE. YOU SAIL THE PIRATE FRIGATE NOW, WITH ALL YOUR THINGS' : 'THE GALLEON AND MAN-O\u2019-WAR ARE GONE FROM THE YARD') + (note.back ? `. ${gp(note.back).toUpperCase()} IS BACK IN YOUR BANK` : '') + (bagged ? '. WHAT DIDN\u2019T FIT IS IN YOUR BAG' : '') : 'HAMMOCKS ARE NOW 5 A SHIP. THE EXTRAS ARE IN YOUR BAG';
+  setTimeout(() => toast(said, 'good', 7), 3400);
 }
 function carryOver() {
   if (!D || D.boarding || !D.grid) return 0; const put = save.put || (save.put = {}), here = placed(), all = []; for (const id in put) if (id !== me.d.id) for (const o of put[id]) if (BUILD(o.id)) all.push([o, id]); if (!all.length) return 0;

@@ -69,7 +69,7 @@ const ISLES = [
   ['stonehaven', 'Stonehaven', -59.6, 18.9, { rock: 9, ore: 7, tree: 6, bush: 3, drift: 2 }, 'Timber, stone and ore together.']
 ].map(([id, name, lon, lat, grow, line, soil]) => { LAND.push(...(SHAPE[id] || [[0, 0, .3, .22]]).map(([a, b, rx, ry]) => blob(lon + a, lat + b, rx, ry))); const [x, y] = toXY(lon, lat - .34), [cx, cy] = toXY(lon, lat); return { id, name, place: 'Wild island', x, y, cx, cy, pax: 0, goods: '', line, wild: 1, grow, soil }; });
 
-// pirate ships you can own, smallest first. speed in degrees a second, hp is the hull, guns a side, hold is gold you can carry, off is gold an hour while away
+// pirate ships you can own, smallest first. The War Galleon and the Man-o'-War were taken out: too big to run on a phone (see GONE in game.js). speed in degrees a second, hp is the hull, guns a side, hold is gold you can carry, off is gold an hour while away
 // at the helm the bigger ships are seen closer in, so a man-o'-war fills the screen like the great ship she is; everything round her scales with her
 const HELMK = d => 1.12 + .38 * Math.max(0, Math.min(1, (d.len - 22) / 50));
 const SHIPS = [
@@ -77,9 +77,7 @@ const SHIPS = [
   { id: 'schooner', name: 'Schooner', len: 28, beam: 7, deck: 2.6, kn: 11, speed: .68, turn: 1.55, hp: 90, guns: 3, hold: 1200, price: 1500, zoom: 60, hull: '#3a6a5a', band: '#2a2a34', sail: '#e8dcc0', masts: 2, tag: 'The fastest thing on the water. Three guns a side.' },
   { id: 'brig', name: 'Brigantine', len: 36, beam: 9, deck: 3, kn: 11, speed: .7, turn: 1.3, hp: 140, guns: 5, hold: 2500, price: 5000, zoom: 54, hull: '#7a3a2a', band: '#c8963a', sail: '#e0d4b8', masts: 2, tag: 'A proper pirate ship with five guns a side.' },
   { id: 'barque', name: 'Barque', len: 44, beam: 10, deck: 3.4, kn: 12, speed: .74, turn: 1.1, hp: 200, guns: 7, hold: 5000, price: 15000, zoom: 48, hull: '#5a4a6a', band: '#c4282a', sail: '#d8ccb0', masts: 3, tag: 'Three masts and a deep hold for plunder.' },
-  { id: 'frigate', name: 'Pirate Frigate', len: 54, beam: 12, deck: 4, kn: 13, speed: .8, turn: .95, hp: 300, guns: 10, hold: 10000, price: 45000, zoom: 42, hull: '#4a4a5a', band: '#c4282a', sail: '#6a6472', masts: 3, tag: 'Black sails and ten guns a side. Merchants strike on sight.' },
-  { id: 'galleon', name: 'War Galleon', len: 62, beam: 14, deck: 4.8, kn: 11, speed: .78, turn: .8, hp: 420, guns: 14, hold: 20000, price: 120000, zoom: 38, hull: '#7a4a2a', band: '#ffc23a', sail: '#625c6c', masts: 3, tag: 'A captured treasure galleon with fourteen guns a side.' },
-  { id: 'manowar', name: 'Man-o’-War', len: 72, beam: 16, deck: 5.4, kn: 12, speed: .82, turn: .7, hp: 600, guns: 20, hold: 40000, price: 300000, zoom: 34, hull: '#44445a', band: '#ffc23a', sail: '#5c5666', masts: 3, tag: 'Twenty guns a side. The navy itself steers clear.' }
+  { id: 'frigate', name: 'Pirate Frigate', len: 54, beam: 12, deck: 4, kn: 13, speed: .8, turn: .95, hp: 300, guns: 10, hold: 10000, price: 45000, zoom: 42, hull: '#4a4a5a', band: '#c4282a', sail: '#6a6472', masts: 3, tag: 'Black sails and ten guns a side. Merchants strike on sight.' }
 ];
 for (const q of SHIPS) q.zoom = Math.round(q.zoom * HELMK(q) * 10) / 10;
 // the ships you hunt, and the ships that hunt you
@@ -88,7 +86,7 @@ const PREY = [
   { id: 'trader', name: 'trading sloop', len: 24, beam: 6.5, deck: 2.4, hp: 50, gold: [200, 450], speed: .47, turn: 1.2, hull: '#7a5a3a', band: '#3a2a22', sail: '#f4ecd8', masts: 1, flag: '#d92a1c' },
   { id: 'mbrig', name: 'merchant brig', len: 34, beam: 8.5, deck: 3, hp: 90, gold: [500, 1100], speed: .5, turn: 1, hull: '#5a4030', band: '#e8c23a', sail: '#f4ecd8', masts: 2, flag: '#f4f4f4' },
   { id: 'indiaman', name: 'merchantman', len: 46, beam: 11, deck: 3.6, hp: 150, gold: [1200, 3000], speed: .5, turn: .8, hull: '#4a3a30', band: '#3f8fe0', sail: '#f4ecd8', masts: 3, flag: '#d92a1c' },
-  { id: 'treasure', name: 'treasure galleon', len: 60, beam: 14, deck: 4.6, hp: 320, gold: [8000, 16000], speed: .46, turn: .6, hull: '#5a3020', band: '#ffc23a', sail: '#f4f0e0', masts: 3, flag: '#ffc23a' }
+  { id: 'treasure', name: 'treasure galleon', len: 52, beam: 12, deck: 4.2, hp: 320, gold: [8000, 16000], speed: .46, turn: .6, hull: '#5a3020', band: '#ffc23a', sail: '#f4f0e0', masts: 3, flag: '#ffc23a' }
 ];
 const NAVY = { id: 'navy', name: 'navy frigate', len: 50, beam: 12, deck: 4, hp: 260, guns: 8, gold: [400, 900], speed: .74, turn: .95, hull: '#2a3048', band: '#e8c23a', sail: '#f8f8f4', masts: 3, flag: '#3f6fd4' };
 const FARE = .8, FREIGHT = .1;

@@ -51,7 +51,7 @@ const BUILDS = [
   { id: 'bench', name: 'Work bench', r: .65, hand: 1, cost: { wood: 10 }, use: 'USE THE WORK BENCH', good: 'Makes furniture, heavy shot, patch kits and lasting gear.' },
   { id: 'furnace', at: 'low', name: 'Furnace', r: .65, cost: { stone: 12, wood: 4 }, use: 'USE THE FURNACE', good: 'Melts ore into iron, bronze and steel, bakes charcoal, and can be built up into a forge.' },
   { id: 'stove', at: 'low', name: 'Galley stove', r: .6, cost: { stone: 8, iron: 2 }, use: 'USE THE STOVE', good: 'Cooks fish into meals that fill the crew.' },
-  { id: 'bunk', at: 'low', name: 'Hammocks', r: .65, cost: { wood: 5, cloth: 4 }, many: 1, good: 'Berths for 3 more sailors. Place as many as fit.' },
+  { id: 'bunk', at: 'low', name: 'Hammocks', r: .65, cost: { wood: 5, cloth: 4 }, max: 5, good: 'Berths for 3 more sailors. Up to 5 aboard each ship.' },
   { id: 'butt', at: 'deck', name: 'Rain barrel', r: .55, cost: { wood: 8, iron: 2 }, good: 'Collects drinking water, and fills fast in a storm.' },
   { id: 'line', name: 'Fishing lines', r: .55, rail: 1, max: 4, cost: { wood: 4, cloth: 5 }, good: 'Clips onto the rail and hangs over the side. Catches a fish now and then while you sail. Place up to 4: each one brings in its own.' },
   { id: 'pump', at: 'low', name: 'Bilge pump', r: .55, cost: { wood: 6, iron: 8 }, good: 'Pumps water out by itself, all the time.' },
