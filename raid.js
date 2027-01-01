@@ -82,7 +82,7 @@ function boardShip(s) {
   const L = threat(), med = builds('med') ? 1.25 : 1, max = Math.round((14 + tierOf(me.d) * 6) * (has('surgeon') ? 1.7 : 1) * med); if (helm) walkMode(true);
   D.lv = 0; D.dn = 0; D.raid = { s, nd, g: hg, off, items, loot, go: 0, won: 0, drops: [], loose: [], bits: [], shots: [] }; D.boarding = s; D.build = null; D.chop = null; D.goal = null; D.path = null; D.stick = null; D.fx = []; D.says = []; D.armed = false; D.hp = D.hpMax = max; me.u = me.thr = 0; me.hook = null; w.boardable = null;
   // she lies right alongside, heading the same way
-  { const k = (shipR(s) + shipR(me)) * .74, x = me.x + Math.cos(me.h) * k, y = me.y + Math.sin(me.h) * k; s.h = me.h; s.u = 0; s.wind = null; if (!isLand(x, y)) { s.x = x; s.y = y; } }
+  { const k = shipHW(s) + shipHW(me) + .02, x = me.x + Math.cos(me.h) * k, y = me.y + Math.sin(me.h) * k; s.h = me.h; s.u = 0; s.wind = null; if (!isLand(x, y)) { s.x = x; s.y = y; } }
   buildWalk(D); D.x = (g.iw(0) - 1.1) * PPM; D.y = .1 * PPM; { const q = nearOpen(D.grid, ...cellOf(D.grid, D.x, D.y), 12); if (q) { D.x = D.grid.x0 + (q[0] + .5) * CELL; D.y = D.grid.y0 + (q[1] + .5) * CELL; } } D.h = 0; D.dir = 3;
   // all hands: everyone on deck, below and aloft draws a cutlass and comes to the plank
   D.crew.filter(c => c.role !== 'mate').forEach(c => { const away = c.lv || c.role !== 'nest' && c.h < -.2; Object.assign(c, { ally: 1, hp: (6 + tierOf(me.d) * 1.5) * med, cd: Math.random(), re: Math.random() * .5, down: 0, sit: 0, kneel: 0, idle: 0, lv: 0, go: null, path: null, task: null }); c.max = c.hp; if (away) { [c.x, c.y] = deckSpot(); c.h = 0; } });
